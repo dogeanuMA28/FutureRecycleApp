@@ -2,12 +2,14 @@ import QtQuick
 import QtQuick.Controls
 import QtLocation
 import QtPositioning
+import "Health.js" as Health
 
 // FutureRecycle fictional station network on actual OpenStreetMap tiles.
 // Map interaction uses Qt 6 pointer handlers (Map.gesture is obsolete).
 Item {
     id: root
     property var stations: []
+    property var tickets: []
     property string selectedId: ""
     property bool placing: false
     property var pickupRoute: []
@@ -151,6 +153,7 @@ Item {
             delegate: MapQuickItem {
                 id: mapPin
                 required property var modelData
+                readonly property color healthColor: Health.evaluate(mapPin.modelData, root.tickets).color
                 coordinate: QtPositioning.coordinate(Number(modelData.latitude), Number(modelData.longitude))
                 anchorPoint.x: bubble.width / 2
                 anchorPoint.y: bubble.height + 10
@@ -165,17 +168,14 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         x: 66; y: 49
                         width: 13; height: 13; rotation: 45; radius: 2
-                        color: mapPin.modelData.status === "Online" ? "#10B981"
-                             : mapPin.modelData.status === "Offline" ? "#FB7185" : "#FBBF24"
+                        color: mapPin.healthColor
                     }
                     Rectangle {
                         width: parent.width
                         height: 52
                         radius: 10
                         color: mapPin.modelData.id === root.selectedId ? "#173E33" : "#16242F"
-                        border.color: mapPin.modelData.id === root.selectedId ? "#34D399"
-                                      : mapPin.modelData.status === "Online" ? "#10B981"
-                                      : mapPin.modelData.status === "Offline" ? "#FB7185" : "#FBBF24"
+                        border.color: mapPin.healthColor
                         border.width: mapPin.modelData.id === root.selectedId ? 2 : 1
                         Column {
                             anchors.centerIn: parent
@@ -183,8 +183,7 @@ Item {
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "●  " + mapPin.modelData.id
-                                color: mapPin.modelData.status === "Online" ? "#34D399"
-                                     : mapPin.modelData.status === "Offline" ? "#FB7185" : "#FBBF24"
+                                color: mapPin.healthColor
                                 font.pixelSize: 11; font.bold: true
                             }
                             Text {

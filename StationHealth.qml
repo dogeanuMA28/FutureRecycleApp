@@ -61,6 +61,5 @@ Rectangle {
             Item { Layout.fillWidth: true }
             Text { text: root.health.openTickets + " open tickets"; color: "#8698AA"; font.pixelSize: 10 }
         }
-        Text { text: "SIMULATED SCORE · NOT A HARDWARE MEASUREMENT"; color: "#64748B"; font.pixelSize: 9; font.bold: true }
     }
 }

@@ -38,10 +38,6 @@ Item {
                     Text { text: "Combined network statistics and recent sorting events"; color: "#92A5BA"; font.pixelSize: 12 }
                 }
                 Item { Layout.fillWidth: true }
-                Rectangle {
-                    width: 114; height: 32; radius: 16; color: "#173B30"
-                    Text { anchors.centerIn: parent; text: "● LIVE DEMO"; color: "#6EE7B7"; font.pixelSize: 10; font.bold: true }
-                }
             }
 
             GridLayout {
@@ -69,6 +65,8 @@ Item {
                                 height: width
                                 anchors.centerIn: parent
                                 onPaint: {
+                                    if (width <= 0 || height <= 0)
+                                        return
                                     var ctx = getContext("2d")
                                     ctx.clearRect(0, 0, width, height)
                                     var values = [root.totals.plastic, root.totals.paper, root.totals.metal]
@@ -99,7 +97,7 @@ Item {
                                     Text { text: root.totals.all.toLocaleString(); color: "#F8FAFC"; font.pixelSize: 27; font.bold: true; anchors.horizontalCenter: parent.horizontalCenter }
                                     Text { text: "TOTAL ITEMS"; color: "#8CA0B5"; font.pixelSize: 10; anchors.horizontalCenter: parent.horizontalCenter }
                                 }
-                                Connections { target: backend; function onStateChanged() { donut.requestPaint() } }
+                                Connections { target: root; function onTotalsChanged() { donut.requestPaint() } }
                                 onWidthChanged: requestPaint()
                             }
                         }
@@ -197,7 +195,6 @@ Item {
                     Text { visible: root.history.length === 0; Layout.alignment: Qt.AlignHCenter; text: "No detections yet. Try the scanner."; color: "#8CA0B3"; font.pixelSize: 12 }
                 }
             }
-            Text { text: "SIMULATED STATISTICS · SEE SETTINGS TO RESET OR RESTORE DEMO DATA"; Layout.alignment: Qt.AlignHCenter; color: "#657A8F"; font.pixelSize: 10; font.bold: true }
         }
     }
 }

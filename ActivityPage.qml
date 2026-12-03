@@ -21,12 +21,16 @@ Item {
         return type === "Scan" ? "#34D399" : type === "Collection" ? "#60A5FA" : type === "Maintenance" ? "#FBBF24" : type === "Station" ? "#A78BFA" : "#93A5B8"
     }
 
-    Flickable {
-        anchors.fill: parent; clip: true
-        contentHeight: body.implicitHeight + 30
+    ListView {
+        anchors.fill: parent
+        clip: true
+        spacing: 18
+        model: root.filtered
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-        ColumnLayout {
-            id: body; width: parent.width - 16; spacing: 18
+
+        header: ColumnLayout {
+            width: ListView.view.width - 16
+            spacing: 18
             RowLayout {
                 Layout.fillWidth: true
                 Column {
@@ -59,31 +63,37 @@ Item {
                     }
                 }
             }
-            Repeater {
-                model: root.filtered
-                delegate: Rectangle {
-                    id: eventCard
-                    required property var modelData
-                    Layout.fillWidth: true; Layout.preferredHeight: 82
-                    radius: 12; color: "#161F29"; border.color: "#293644"
-                    RowLayout {
-                        anchors.fill: parent; anchors.margins: 15; spacing: 15
-                        Rectangle { width: 36; height: 36; radius: 10; color: "#293846"; Text { anchors.centerIn: parent; text: "●"; color: root.colorFor(eventCard.modelData.type); font.pixelSize: 17 } }
-                        ColumnLayout {
-                            Layout.fillWidth: true; spacing: 5
-                            Text { text: eventCard.modelData.title; color: "#F1F5F9"; font.pixelSize: 13; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
-                            Text { text: (eventCard.modelData.stationId ? eventCard.modelData.stationId + " · " + root.stationName(eventCard.modelData.stationId) + "  /  " : "") + eventCard.modelData.details; color: "#899DB0"; font.pixelSize: 11; Layout.fillWidth: true; elide: Text.ElideRight }
-                        }
-                        ColumnLayout {
-                            spacing: 6
-                            Text { text: eventCard.modelData.type.toUpperCase(); color: root.colorFor(eventCard.modelData.type); font.pixelSize: 10; font.bold: true; Layout.alignment: Qt.AlignRight }
-                            Text { text: new Date(eventCard.modelData.createdAt).toLocaleString(); color: "#74889B"; font.pixelSize: 10; Layout.alignment: Qt.AlignRight }
-                        }
-                    }
+            Item { Layout.preferredHeight: 18 }
+        }
+
+        delegate: Rectangle {
+            id: eventCard
+            required property var modelData
+            width: ListView.view.width - 16; height: 82
+            radius: 12; color: "#161F29"; border.color: "#293644"
+            RowLayout {
+                anchors.fill: parent; anchors.margins: 15; spacing: 15
+                Rectangle { width: 36; height: 36; radius: 10; color: "#293846"; Text { anchors.centerIn: parent; text: "●"; color: root.colorFor(eventCard.modelData.type); font.pixelSize: 17 } }
+                ColumnLayout {
+                    Layout.fillWidth: true; spacing: 5
+                    Text { text: eventCard.modelData.title; color: "#F1F5F9"; font.pixelSize: 13; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
+                    Text { text: (eventCard.modelData.stationId ? eventCard.modelData.stationId + " · " + root.stationName(eventCard.modelData.stationId) + "  /  " : "") + eventCard.modelData.details; color: "#899DB0"; font.pixelSize: 11; Layout.fillWidth: true; elide: Text.ElideRight }
+                }
+                ColumnLayout {
+                    spacing: 6
+                    Text { text: eventCard.modelData.type.toUpperCase(); color: root.colorFor(eventCard.modelData.type); font.pixelSize: 10; font.bold: true; Layout.alignment: Qt.AlignRight }
+                    Text { text: new Date(eventCard.modelData.createdAt).toLocaleString(); color: "#74889B"; font.pixelSize: 10; Layout.alignment: Qt.AlignRight }
                 }
             }
+        }
+
+        footer: ColumnLayout {
+            width: ListView.view.width - 16
+            spacing: 18
+            Item { Layout.preferredHeight: 18 }
             Text { visible: root.filtered.length === 0; text: "No activity matches these filters."; color: "#94A3B8"; font.pixelSize: 13 }
-            Text { text: "MOST RECENT 200 EVENTS · STORED LOCALLY · DEMO DATA"; color: "#60768B"; font.pixelSize: 10; font.bold: true; Layout.alignment: Qt.AlignHCenter }
+            Text { text: "MOST RECENT 200 EVENTS"; color: "#60768B"; font.pixelSize: 10; font.bold: true; Layout.alignment: Qt.AlignHCenter }
+            Item { Layout.preferredHeight: 30 }
         }
     }
 }

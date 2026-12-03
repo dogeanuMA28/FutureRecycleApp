@@ -17,7 +17,9 @@ ApplicationWindow {
     // 0 Overview, 1 Stations, 2 Collections, 3 Alerts, 4 Maintenance,
     // 5 Analytics & Reports, 6 AI Detection, 7 Settings
     property int pageIndex: 0
-    property var stateData: backend.state
+    property var stateData: ({})
+
+    Component.onCompleted: stateData = JSON.parse(backend.dashboardState())
     readonly property var stationList: stateData.stations || []
     readonly property string selectedStationId: stateData.selectedStationId || ""
     readonly property var networkAlerts: stateData.alerts || []
@@ -100,7 +102,7 @@ ApplicationWindow {
                 }
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 83
+                    Layout.preferredHeight: 64
                     radius: 12
                     color: "#1A2831"
                     border.color: "#263B41"
@@ -111,13 +113,12 @@ ApplicationWindow {
                         RowLayout {
                             spacing: 8
                             Rectangle { width: 8; height: 8; radius: 4; color: "#34D399" }
-                            Text { text: "Local Simulation"; color: "#E2E8F0"; font.pixelSize: 12; font.bold: true }
+                            Text { text: "Station Network"; color: "#E2E8F0"; font.pixelSize: 12; font.bold: true }
                         }
                         Text { text: appWindow.stationList.length + " registered stations"; color: "#A6B5C5"; font.pixelSize: 11 }
-                        Text { text: "No physical devices linked"; color: "#718396"; font.pixelSize: 10 }
                     }
                 }
-                Text { Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 4; text: "FutureRecycle v1.4 · Demo"; color: "#526477"; font.pixelSize: 10 }
+                Text { Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 4; text: "FutureRecycle v1.4"; color: "#526477"; font.pixelSize: 10 }
             }
         }
         ColumnLayout {
@@ -134,7 +135,7 @@ ApplicationWindow {
                 Column {
                     spacing: 5
                     Text {
-                        text: ["Overview", "Stations", "Collections", "Alerts", "Maintenance", "Analytics & Reports", "AI Detection · Demo", "Settings"][appWindow.pageIndex]
+                        text: ["Overview", "Stations", "Collections", "Alerts", "Maintenance", "Analytics & Reports", "AI Detection", "Settings"][appWindow.pageIndex]
                         color: "#F8FAFC"
                         font.pixelSize: 26
                         font.bold: true
@@ -142,10 +143,6 @@ ApplicationWindow {
                     Text { text: "Smart recycling · Station operations · Customer workspace"; color: "#94A3B8"; font.pixelSize: 12 }
                 }
                 Item { Layout.fillWidth: true }
-                Rectangle {
-                    width: 112; height: 31; radius: 16; color: "#173B30"
-                    Text { anchors.centerIn: parent; text: "● DEMO DATA"; color: "#62DDAE"; font.pixelSize: 10; font.bold: true }
-                }
                 Rectangle { width: 1; height: 25; color: "#273543" }
                 Text { text: appWindow.selectedStationId; color: "#A6B6C9"; font.pixelSize: 12; font.bold: true }
                 ActionButton {
@@ -205,6 +202,12 @@ ApplicationWindow {
                         } else if (name === "route") {
                             stationsWorkspace.openPickupRoute()
                             appWindow.pageIndex = 1
+                        } else if (name === "repeatedOutage") {
+                            simulator.runRepeatedOutage()
+                            appWindow.pageIndex = 3
+                        } else if (name === "contaminatedBin") {
+                            simulator.runContaminatedBin()
+                            appWindow.pageIndex = 3
                         }
                     }
                 }
@@ -257,6 +260,9 @@ ApplicationWindow {
     Timer { id: toastTimer; interval: 3300; onTriggered: toast.opacity = 0 }
     Connections {
         target: backend
+        function onDashboardChanged(changes) {
+            appWindow.stateData = Object.assign({}, appWindow.stateData, JSON.parse(changes))
+        }
         function onNotice(message) {
             toastText.text = message
             toast.opacity = 1

@@ -12,17 +12,20 @@ import math
 import os
 import re
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from threading import Lock
 from urllib.parse import unquote
 
-from PySide6.QtCore import QObject, Property, QStandardPaths, QUrl, Signal, Slot
+from PySide6.QtCore import QObject, Property, QStandardPaths, Qt, QUrl, Signal, Slot
 
 MATERIALS = ("plastic", "paper", "metal")
 STATUSES = ("Online", "Offline", "Maintenance")
 COLLECTION_ACTIVE = ("Requested", "Scheduled")
 TICKET_ACTIVE = ("Open", "In Progress")
 FULL_ALERT_LEVEL = 95
+PERIODIC_PICKUP_NOTE = "Automatic route pickup"
 VERSION = 7
 SUPPORTED_VERSIONS = (2, 3, 4, 5, 6, VERSION)
 
@@ -81,6 +84,18 @@ ROMANIAN_CITIES = {
     "bacău": (46.5711, 26.9146), "targu mures": (46.5455, 24.5625),
 }
 
+LEGACY_DEMO_SITE_NAMES = {
+    "Bucharest, Romania": "Central Park",
+    "Cluj-Napoca, Romania": "University Campus",
+    "Timișoara, Romania": "Green Residence",
+    "Iași, Romania": "Riverside Hub",
+    "Brașov, Romania": "Mountain View",
+    "Constanța, Romania": "Harbor Square",
+    "Sibiu, Romania": "Old Town",
+    "Oradea, Romania": "West Market",
+    "Craiova, Romania": "South Gate",
+}
+
 
 def initial_coordinates(name: str, location: str, index: int) -> tuple[float, float]:
     """Best-effort city-centre demo placement; users can reposition pins on the map."""
@@ -106,15 +121,15 @@ def valid_romania_coordinates(lat, lon) -> bool:
 
 def sample_stations():
     return [
-        {"id": "FR-001", "name": "Central Park", "location": "Bucharest, Romania", "status": "Online",
+        {"id": "FR-001", "name": "Bucharest Central Park", "location": "Bucharest, Romania", "status": "Online",
          "bins": {"plastic": 35, "paper": 58, "metal": 22},
          "counts": {"plastic": 642, "paper": 385, "metal": 257},
          "mapX": .25, "mapY": .34, "latitude": 44.4268, "longitude": 26.1025, "dailyRates": {"plastic": 6.5, "paper": 3.5, "metal": 2.1}},
-        {"id": "FR-002", "name": "University Campus", "location": "Cluj-Napoca, Romania", "status": "Online",
+        {"id": "FR-002", "name": "Cluj-Napoca University Campus", "location": "Cluj-Napoca, Romania", "status": "Online",
          "bins": {"plastic": 72, "paper": 43, "metal": 18},
          "counts": {"plastic": 350, "paper": 310, "metal": 190},
          "mapX": .69, "mapY": .27, "latitude": 46.7712, "longitude": 23.6236, "dailyRates": {"plastic": 8.0, "paper": 5.0, "metal": 2.7}},
-        {"id": "FR-003", "name": "Green Residence", "location": "Timișoara, Romania", "status": "Maintenance",
+        {"id": "FR-003", "name": "Timișoara Green Residence", "location": "Timișoara, Romania", "status": "Maintenance",
          "bins": {"plastic": 88, "paper": 65, "metal": 41},
          "counts": {"plastic": 200, "paper": 230, "metal": 140},
          "mapX": .57, "mapY": .72, "latitude": 45.7489, "longitude": 21.2087, "dailyRates": {"plastic": 4.0, "paper": 3.2, "metal": 2.0}},
@@ -144,7 +159,7 @@ def sample_state():
          "createdAt": at(32), "updatedAt": at(32), "completedAt": "",
          "scheduledFor": "", "scheduledSlot": "", "demo": True},
         {"id": "COL-0002", "stationId": "FR-001", "material": "metal",
-         "status": "Completed", "note": "Routine pickup demonstration",
+         "status": "Completed", "note": "Routine pickup",
          "createdAt": at(4 * 24 * 60), "updatedAt": at(3 * 24 * 60),
          "completedAt": at(3 * 24 * 60), "scheduledFor": (now - timedelta(days=3)).date().isoformat(),
          "scheduledSlot": "Morning", "demo": True},
@@ -152,11 +167,11 @@ def sample_state():
     tickets = [
         {"id": "TKT-0001", "stationId": "FR-003", "title": "Sorting mechanism inspection",
          "category": "Hardware", "priority": "High", "status": "In Progress",
-         "description": "Example service ticket for the demo station.",
+         "description": "Station equipment service request.",
          "createdAt": at(90), "updatedAt": at(50), "demo": True},
         {"id": "TKT-0002", "stationId": "FR-002", "title": "Sensor calibration",
          "category": "Sensor", "priority": "Low", "status": "Resolved",
-         "description": "Demonstration of a completed service request.",
+         "description": "Completed equipment service request.",
          "createdAt": at(5 * 24 * 60), "updatedAt": at(4 * 24 * 60), "demo": True},
     ]
     activities = [
@@ -165,9 +180,9 @@ def sample_state():
         {"id": "EVT-0002", "type": "Maintenance", "stationId": "FR-003",
          "title": "Ticket in progress", "details": "Sorting mechanism inspection · TKT-0001", "createdAt": at(50)},
         {"id": "EVT-0003", "type": "Scan", "stationId": "FR-001",
-         "title": "Plastic Bottle sorted", "details": "Plastic · simulated recognition", "createdAt": at(3)},
+         "title": "Plastic Bottle sorted", "details": "Plastic · filename classification", "createdAt": at(3)},
         {"id": "EVT-0004", "type": "Scan", "stationId": "FR-002",
-         "title": "Paper / Cardboard sorted", "details": "Paper · simulated recognition", "createdAt": at(10)},
+         "title": "Paper / Cardboard sorted", "details": "Paper · filename classification", "createdAt": at(10)},
         {"id": "EVT-0005", "type": "Collection", "stationId": "FR-001",
          "title": "Collection completed", "details": "Metal · COL-0002", "createdAt": at(3 * 24 * 60)},
     ]
@@ -215,12 +230,15 @@ def normalize_state(raw):
             ("Green Residence", "Residential Complex"): "Timișoara, Romania",
         }
         display_location = legacy_cities.get((raw_name, raw_location), raw_location)
+        display_name = str(row.get("name", "Station"))
+        if LEGACY_DEMO_SITE_NAMES.get(display_location) == raw_name:
+            display_name = f"{display_location.split(',', 1)[0]} {raw_name}"
         latitude0, longitude0 = initial_coordinates(raw_name, display_location, index)
         latitude = safe_float(row.get("latitude", latitude0))
         longitude = safe_float(row.get("longitude", longitude0))
         if not valid_romania_coordinates(latitude, longitude):
             latitude, longitude = latitude0, longitude0
-        stations.append({"id": sid, "name": str(row.get("name", "Station"))[:65],
+        stations.append({"id": sid, "name": display_name[:65],
                          "location": (display_location or "Unknown")[:90],
                          "status": row.get("status") if row.get("status") in STATUSES else "Offline",
                          "bins": {k: number(bins.get(k), 0, 100) for k in MATERIALS},
@@ -257,7 +275,8 @@ def normalize_state(raw):
         collections.append({"id": str(row.get("id", ""))[:30],
                             "stationId": str(row.get("stationId", ""))[:24],
                             "material": row["material"], "status": row["status"],
-                            "note": str(row.get("note", ""))[:200],
+                            "note": PERIODIC_PICKUP_NOTE if row.get("demo") and row.get("note") == "Simulated route pickup"
+                            else str(row.get("note", ""))[:200],
                             "createdAt": iso_or_now(row.get("createdAt")),
                             "updatedAt": iso_or_now(row.get("updatedAt")),
                             "completedAt": str(row.get("completedAt", ""))[:40],
@@ -271,15 +290,24 @@ def normalize_state(raw):
             continue
         if row.get("status") not in ("Open", "In Progress", "Resolved"):
             continue
+        title = str(row.get("title", "Service request"))
+        if row.get("demo"):
+            title = {
+                "Simulated emergency: sensor failure": "Sensor failure",
+                "Simulated station outage": "Station outage",
+                "Simulated connectivity failure": "Connectivity failure",
+            }.get(title, title)
         tickets.append({"id": str(row.get("id", ""))[:30],
                         "stationId": str(row.get("stationId", ""))[:24],
-                        "title": str(row.get("title", "Service request"))[:80],
+                        "title": title[:80],
                         "category": str(row.get("category", "Other"))[:30],
                         "priority": row.get("priority") if row.get("priority") in ("Low", "Medium", "High") else "Medium",
                         "status": row["status"], "description": str(row.get("description", ""))[:600],
                         "createdAt": iso_or_now(row.get("createdAt")),
                         "updatedAt": iso_or_now(row.get("updatedAt")),
                         "demo": bool(row.get("demo", False)),
+                        "blockedMaterial": row.get("blockedMaterial") if row.get("blockedMaterial") in MATERIALS else "",
+                        "reconnectOnResolution": bool(row.get("reconnectOnResolution")),
                         "resolveAt": safe_float(row.get("resolveAt"))})
     activity = []
     for row in _norm_list(raw, "activity", 250):
@@ -358,15 +386,25 @@ def _in_period(iso, period):
 
 class Backend(QObject):
     stateChanged = Signal()
+    dashboardChanged = Signal(str)
+    routeInputsChanged = Signal()
     notice = Signal(str)
+    _saveFailed = Signal(str)
 
-    def __init__(self, parent=None, data_file=None):
+    def __init__(self, parent=None, data_file=None, *, save_in_background=False):
         super().__init__(parent)
         base = QStandardPaths.writableLocation(QStandardPaths.AppDataLocation)
         self.data_dir = Path(base) if base else Path.home() / ".local/share/FutureRecycle"
         self.data_file = Path(data_file) if data_file else self.data_dir / "state.json"
         self.data_dir = self.data_file.parent
         self._state, save_needed = self._load()
+        self._snapshot = copy.deepcopy(self._state)
+        self._dashboard = self._dashboard_snapshot(self._alerts())
+        self._save_executor = ThreadPoolExecutor(max_workers=1) if save_in_background else None
+        self._save_lock = Lock()
+        self._pending_save = None
+        self._save_running = False
+        self._saveFailed.connect(self.notice, Qt.ConnectionType.QueuedConnection)
         if save_needed:
             self._save()
         print(f"FutureRecycle state file: {self.data_file}")
@@ -377,6 +415,17 @@ class Backend(QObject):
         result["alerts"] = self._alerts()
         result["forecasts"] = self._forecasts()
         return result
+
+    def _dashboard_snapshot(self, alerts):
+        fields = ("stations", "selectedStationId", "tickets", "collections",
+                  "activity", "history", "settings", "lastScenario")
+        return {key: self._snapshot[key] for key in fields} | {
+            "alerts": alerts, "forecasts": self._forecasts()
+        }
+
+    @Slot(result=str)
+    def dashboardState(self):
+        return json.dumps(self._dashboard, ensure_ascii=False)
 
     def _load(self):
         if self.data_file.exists():
@@ -408,33 +457,81 @@ class Backend(QObject):
             stations.append(station)
 
     def _save(self):
+        if self._save_executor is None:
+            self._write_state(self._snapshot)
+            return
+        with self._save_lock:
+            self._pending_save = self._snapshot
+            if not self._save_running:
+                self._save_running = True
+                self._save_executor.submit(self._drain_saves)
+
+    def _drain_saves(self):
+        while True:
+            with self._save_lock:
+                snapshot, self._pending_save = self._pending_save, None
+                if snapshot is None:
+                    self._save_running = False
+                    return
+            self._write_state(snapshot)
+
+    def finish_saves(self):
+        if self._save_executor is not None:
+            self._save_executor.shutdown(wait=True)
+
+    def _write_state(self, snapshot):
         tmp = None
         try:
             self.data_dir.mkdir(parents=True, exist_ok=True)
             with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=self.data_dir,
                                              suffix=".tmp", delete=False) as fh:
                 tmp = fh.name
-                json.dump(self._state, fh, ensure_ascii=False, indent=2)
+                json.dump(snapshot, fh, ensure_ascii=False, indent=2)
                 fh.flush()
                 os.fsync(fh.fileno())
             os.replace(tmp, self.data_file)
         except OSError as exc:
             print("Could not save state:", exc)
-            self.notice.emit("Unable to save changes to disk.")
+            if self._save_executor is None:
+                self.notice.emit("Unable to save changes to disk.")
+            else:
+                self._saveFailed.emit("Unable to save changes to disk.")
         finally:
-            if tmp and os.path.exists(tmp):
-                os.unlink(tmp)
+            if tmp:
+                try:
+                    Path(tmp).unlink(missing_ok=True)
+                except OSError as exc:
+                    print("Could not remove temporary save:", exc)
 
     def _commit(self, message=""):
-        active_ids = {alert["id"] for alert in self._alerts()}
+        alerts = self._alerts()
+        active_ids = {alert["id"] for alert in alerts}
         self._state["acknowledgedAlerts"] = [x for x in self._state["acknowledgedAlerts"] if x in active_ids]
+        # Published snapshots never share mutable values with the live state.
+        self._snapshot = {
+            key: self._snapshot[key] if key in self._snapshot and value == self._snapshot[key]
+            else copy.deepcopy(value)
+            for key, value in self._state.items()
+        }
+        dashboard = self._dashboard_snapshot(alerts)
+        changes = {key: value for key, value in dashboard.items() if value != self._dashboard[key]}
+        self._dashboard = dashboard
         self._save()
+        if changes:
+            self.dashboardChanged.emit(json.dumps(changes, ensure_ascii=False))
+            if changes.keys() & {"stations", "collections", "selectedStationId"}:
+                self.routeInputsChanged.emit()
         self.stateChanged.emit()
         if message:
             self.notice.emit(message)
 
     def _station(self, sid):
         return next((s for s in self._state["stations"] if s["id"] == sid), None)
+
+    def blocked_bins(self):
+        return {(ticket["stationId"], ticket["blockedMaterial"])
+                for ticket in self._state["tickets"]
+                if ticket.get("blockedMaterial") and ticket["status"] in TICKET_ACTIVE}
 
     def _log(self, typ, sid, title, details=""):
         event_id = f"EVT-{self._state['nextEventNumber']:04d}"
@@ -508,12 +605,12 @@ class Backend(QObject):
         if not s or not all(math.isfinite(v) for v in (latitude, longitude)):
             return False
         if not valid_romania_coordinates(latitude, longitude):
-            self.notice.emit("Please place the demo marker within Romania.")
+            self.notice.emit("Please place the station marker within Romania.")
             return False
         s["latitude"] = round(float(latitude), 6)
         s["longitude"] = round(float(longitude), 6)
-        self._log("Station", sid, "Map location updated", "Approximate demo position")
-        self._commit(f"{sid} map location saved (fictional demo placement).")
+        self._log("Station", sid, "Map location updated", "Approximate station position")
+        self._commit(f"{sid} map location saved.")
         return True
 
     @Slot(str, str, float)
@@ -521,7 +618,7 @@ class Backend(QObject):
         s = self._station(sid)
         if s and material in MATERIALS and math.isfinite(rate):
             s["dailyRates"][material] = round(max(0., min(30., float(rate))), 1)
-            self._commit(f"{sid}: updated simulated {material} fill rate.")
+            self._commit(f"{sid}: updated {material} fill rate.")
 
     @Slot(str)
     def acknowledgeAlert(self, alert_id):
@@ -646,6 +743,8 @@ class Backend(QObject):
         sorted_ok = (result["material"] != "Unknown" and
                      result["confidence"] >= self._state["settings"]["confidenceThreshold"])
         material = result["material"]
+        if (sid, material.lower()) in self.blocked_bins():
+            sorted_ok = False
         result.update({"stationId": sid, "destination": f"{sid} · {material} bin" if sorted_ok else "Manual review",
                        "status": "Sorted" if sorted_ok else "Manual review"})
         if sorted_ok:
@@ -658,7 +757,7 @@ class Backend(QObject):
                                           "status": result["status"], "createdAt": when,
                                           "time": friendly_time(when), "demo": False})
         self._state["history"] = self._state["history"][:120]
-        self._log("Scan", sid, f"{result['object']} · {result['status']}", f"{material} · filename-based simulated detection")
+        self._log("Scan", sid, f"{result['object']} · {result['status']}", f"{material} · Filename classification")
         self._commit(f"{result['object']} · {result['status'].lower()} at {sid}.")
         return result
 
@@ -671,6 +770,9 @@ class Backend(QObject):
         s = self._station(sid)
         if not s or material not in MATERIALS:
             self.notice.emit("Select a valid station and material.")
+            return ""
+        if (sid, material) in self.blocked_bins():
+            self.notice.emit("This container is out of service for inspection.")
             return ""
         if s["bins"][material] <= 0:
             self.notice.emit("This container is already empty.")
@@ -689,7 +791,7 @@ class Backend(QObject):
                                                "demo": bool(resolve_at), "resolveAt": resolve_at})
         self._state["collections"] = self._state["collections"][:400]
         self._log("Collection", sid, "Collection requested", f"{material.title()} · {job_id}")
-        self._commit(f"Collection {job_id} requested (simulation).")
+        self._commit(f"Collection {job_id} requested.")
         return job_id
 
     @Slot(str, str, str, result=bool)
@@ -744,7 +846,7 @@ class Backend(QObject):
         job["resolveAt"] = 0
         self._log("Collection", job["stationId"], f"Collection {new_status.lower()}",
                   f"{job['material'].title()} · {job_id}")
-        self._commit(f"{job_id} marked {new_status.lower()} (simulation).")
+        self._commit(f"{job_id} marked {new_status.lower()}.")
         return True
 
     @Slot(str, str, str, str, str, result=str)
@@ -752,23 +854,46 @@ class Backend(QObject):
         return self._create_ticket(sid, title, category, priority, description)
 
     def create_emergency_request(self, sid, resolve_at):
-        return self._create_ticket(sid, "Simulated emergency: sensor failure", "Sensor",
-                                   "High", "Automatic maintenance request for the demo.",
+        return self._create_ticket(sid, "Sensor failure", "Sensor",
+                                   "High", "Automatic maintenance request.",
                                    resolve_at)
 
-    def start_station_outage(self, sid, resolve_at):
+    def start_station_outage(self, sid, resolve_at, *, repeated=False):
         station = self._station(sid)
         if not station or station["status"] != "Online":
             return ""
         station["status"] = "Offline"
+        if repeated:
+            self._log("Station", sid, "Station offline again", "Connection failed again after automatic recovery")
+            return self._create_ticket(sid, "Repeated station outage", "Connectivity", "High",
+                                       "The station lost connection again. Resolve this ticket after checking the connection.",
+                                       reconnect_on_resolution=True)
         self._log("Station", sid, "Station offline", "Two consecutive heartbeats missed")
-        return self._create_ticket(sid, "Simulated station outage", "Connectivity", "High",
+        return self._create_ticket(sid, "Station outage", "Connectivity", "High",
                                    "Automatic reconnect after two missed heartbeats.", resolve_at)
+
+    def simulate_contamination_reading(self, sid, material, reading, resolve_at=0):
+        station = self._station(sid)
+        if (not station or station["status"] != "Online" or material not in MATERIALS
+                or (sid, material) in self.blocked_bins()
+                or any(job["stationId"] == sid and job["material"] == material
+                       and job["status"] in COLLECTION_ACTIVE for job in self._state["collections"])):
+            return False
+        self._log("Scan", sid, "Sorting error detected", f"{material.title()} · reading {reading}")
+        if resolve_at:
+            self._log("Station", sid, "Container taken out of service", material.title())
+            return bool(self._create_ticket(
+                sid, f"Contaminated {material} bin", "Sensor", "High",
+                "Repeated sorting errors triggered an inspection. The container is closed until inspection ends.",
+                resolve_at, blocked_material=material))
+        self._commit(f"{sid} · {material.title()} sorting error ({reading}/3).")
+        return True
 
     def advance_simulated_fill(self, sid, material, expected_fill, new_fill):
         station = self._station(sid)
         if (not station or station["status"] != "Online"
                 or station["bins"][material] != expected_fill
+                or (sid, material) in self.blocked_bins()
                 or any(job["stationId"] == sid and job["material"] == material
                        and job["status"] in COLLECTION_ACTIVE for job in self._state["collections"])):
             return False
@@ -778,12 +903,13 @@ class Backend(QObject):
 
     def refill_simulated_bins(self, tick, reserved_bins):
         """Advance one virtual day, spreading fractional rates across ticks."""
+        unavailable = reserved_bins | self.blocked_bins()
         changed = False
         for station in self._state["stations"]:
             if station["status"] != "Online":
                 continue
             for material, level in station["bins"].items():
-                if (station["id"], material) in reserved_bins:
+                if (station["id"], material) in unavailable:
                     continue
                 rate_tenths = round(station["dailyRates"][material] * 10)
                 increase = (tick * rate_tenths // 10) - ((tick - 1) * rate_tenths // 10)
@@ -794,7 +920,8 @@ class Backend(QObject):
         if changed:
             self._commit()
 
-    def _create_ticket(self, sid, title, category, priority, description, resolve_at=0):
+    def _create_ticket(self, sid, title, category, priority, description, resolve_at=0,
+                       *, blocked_material="", reconnect_on_resolution=False):
         if not self._station(sid) or not title.strip():
             self.notice.emit("Choose a station and enter a ticket title.")
             return ""
@@ -805,12 +932,13 @@ class Backend(QObject):
                   "title": title.strip()[:80], "category": category if category in ("Hardware", "Sensor", "Connectivity", "Other") else "Other",
                   "priority": priority if priority in ("Low", "Medium", "High") else "Medium",
                   "status": "Open", "description": description.strip()[:600],
-                  "createdAt": now, "updatedAt": now, "demo": bool(resolve_at),
+                  "createdAt": now, "updatedAt": now, "demo": bool(resolve_at or reconnect_on_resolution),
+                  "blockedMaterial": blocked_material, "reconnectOnResolution": reconnect_on_resolution,
                   "resolveAt": resolve_at}
         self._state["tickets"].insert(0, ticket)
         self._state["tickets"] = self._state["tickets"][:400]
         self._log("Maintenance", sid, "Service ticket created", f"{ticket_id} · {ticket['title']}")
-        self._commit(f"Ticket {ticket_id} created (simulation).")
+        self._commit(f"Ticket {ticket_id} created.")
         return ticket_id
 
     @Slot(str, str, result=bool)
@@ -821,11 +949,18 @@ class Backend(QObject):
         if not ticket or new_status not in transitions.get(ticket["status"], ()):
             self.notice.emit("Invalid ticket status transition.")
             return False
-        if new_status == "Resolved" and ticket.get("resolveAt") and ticket["category"] == "Connectivity":
+        if new_status == "Resolved" and ticket["category"] == "Connectivity" and (
+                ticket.get("resolveAt") or ticket.get("reconnectOnResolution")):
             station = self._station(ticket["stationId"])
             if station and station["status"] == "Offline":
                 station["status"] = "Online"
                 self._log("Station", station["id"], "Station reconnected", ticket_id)
+        if new_status == "Resolved" and ticket.get("blockedMaterial"):
+            self._log("Station", ticket["stationId"], "Container returned to service",
+                      ticket["blockedMaterial"].title())
+            ticket["blockedMaterial"] = ""
+        if new_status == "Resolved":
+            ticket["reconnectOnResolution"] = False
         ticket["status"] = new_status
         ticket["updatedAt"] = timestamp()
         if new_status in ("Open", "Resolved"):
@@ -916,6 +1051,8 @@ class Backend(QObject):
                     ticket["status"] = "Resolved"
                     ticket["updatedAt"] = timestamp()
                     ticket["resolveAt"] = 0
+                    ticket["blockedMaterial"] = ""
+                    ticket["reconnectOnResolution"] = False
         if scenario == "Normal":
             fills = (24, 37, 16)
         elif scenario == "Busy":
@@ -941,6 +1078,8 @@ class Backend(QObject):
                     ticket["status"] = "Resolved"
                     ticket["updatedAt"] = timestamp()
                     ticket["resolveAt"] = 0
+                    ticket["blockedMaterial"] = ""
+                    ticket["reconnectOnResolution"] = False
                     self._log("Maintenance", ticket["stationId"], "Presentation ticket resolved", ticket["id"])
         for i, s in enumerate(stations):
             s["status"] = "Offline" if scenario == "Critical" and i == len(stations) - 1 else "Online"
@@ -960,15 +1099,15 @@ class Backend(QObject):
                 ticket_id = f"TKT-{self._state['nextTicketNumber']:04d}"
                 self._state["nextTicketNumber"] += 1
                 self._state["tickets"].insert(0, {"id": ticket_id, "stationId": last["id"],
-                        "title": "Simulated connectivity failure", "category": "Connectivity",
+                        "title": "Connectivity failure", "category": "Connectivity",
                         "priority": "High", "status": "Open",
-                        "description": "Presentation scenario only. No actual device is affected.",
+                        "description": "The station lost its network connection.",
                         "createdAt": timestamp(), "updatedAt": timestamp(), "demo": True})
         self._state["lastScenario"] = scenario
         self._state["scenarioAppliedAt"] = timestamp()
         self._state["acknowledgedAlerts"] = []
         self._log("System", "", "Presentation scenario applied", scenario)
-        self._commit(f"{scenario} scenario applied to the demo network.")
+        self._commit(f"{scenario} scenario applied to the network.")
         return True
 
     @Slot()
@@ -983,12 +1122,12 @@ class Backend(QObject):
         self._state["scenarioAppliedAt"] = ""
         self._state["acknowledgedAlerts"] = []
         self._state["activity"] = []
-        self._log("System", "", "Simulation reset", "All statistics and operational records cleared")
-        self._commit("Simulation statistics and operations reset.")
+        self._log("System", "", "Statistics reset", "All statistics and operational records cleared")
+        self._commit("Statistics and operations reset.")
 
     @Slot()
     def restoreDemo(self):
         settings = copy.deepcopy(self._state["settings"])
         self._state = load_demo_seed()
         self._state["settings"] = settings
-        self._commit("Shared presentation demo dataset restored.")
+        self._commit("Starter network restored.")

@@ -59,14 +59,9 @@ Item {
                 Column {
                     spacing: 6
                     Text { text: "Intelligent Waste Scanner"; color: "#F8FAFC"; font.pixelSize: 24; font.bold: true }
-                    Text { text: "Upload an image and simulate classification at a selected station"; color: "#9BACBF"; font.pixelSize: 12 }
+                    Text { text: "Choose an image and station to classify an item"; color: "#9BACBF"; font.pixelSize: 12 }
                 }
                 Item { Layout.fillWidth: true }
-                Rectangle {
-                    width: 143; height: 34; radius: 17
-                    color: "#173B30"
-                    Text { anchors.centerIn: parent; text: "● SIMULATED AI"; color: "#6EE7B7"; font.pixelSize: 10; font.bold: true }
-                }
             }
 
             Rectangle {
@@ -152,7 +147,7 @@ Item {
                         anchors.bottomMargin: 6
                         width: simulatedLabel.implicitWidth + 20; height: 25; radius: 5
                         color: "#10B981"
-                        Text { id: simulatedLabel; anchors.centerIn: parent; text: "DEMO REGION · " + (root.result.object || ""); color: "#072117"; font.pixelSize: 10; font.bold: true }
+                        Text { id: simulatedLabel; anchors.centerIn: parent; text: root.result.object || ""; color: "#072117"; font.pixelSize: 10; font.bold: true }
                     }
                 }
                 Rectangle {
@@ -170,7 +165,7 @@ Item {
                 Rectangle {
                     anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: parent.right
                     height: 43; color: "#EA111820"; visible: root.scanning
-                    Text { anchors.centerIn: parent; text: "SIMULATING IMAGE ANALYSIS..."; color: "#6EE7B7"; font.pixelSize: 12; font.bold: true; font.letterSpacing: 1.1 }
+                    Text { anchors.centerIn: parent; text: "CLASSIFYING ITEM..."; color: "#6EE7B7"; font.pixelSize: 12; font.bold: true; font.letterSpacing: 1.1 }
                 }
             }
 
@@ -245,7 +240,7 @@ Item {
             }
             Text {
                 Layout.alignment: Qt.AlignHCenter
-                text: "DEMO ONLY · FILENAME KEYWORDS · NO IMAGE CONTENT ANALYSIS · BOX IS DECORATIVE"
+                text: "CLASSIFICATION USES FILENAME KEYWORDS · PREVIEW BOX IS DECORATIVE"
                 color: "#6C8095"; font.pixelSize: 10; font.bold: true
             }
         }

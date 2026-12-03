@@ -14,6 +14,12 @@ Item {
     signal collectionsRequested()
 
     readonly property var stations: stateData.stations || []
+    readonly property int stationsPerPage: 6
+    property int stationPage: 0
+    readonly property int stationPageCount: Math.max(1, Math.ceil(stations.length / stationsPerPage))
+    readonly property int firstStationIndex: stationPage * stationsPerPage
+    readonly property var stationsOnPage: stations.slice(firstStationIndex, firstStationIndex + stationsPerPage)
+    onStationPageCountChanged: stationPage = Math.min(stationPage, stationPageCount - 1)
     readonly property var history: stateData.history || []
     readonly property var totals: {
         var result = {plastic: 0, paper: 0, metal: 0, all: 0, online: 0}
@@ -77,7 +83,6 @@ Item {
                         spacing: 8
                         Text { text: "FUTURERECYCLE NETWORK"; color: "#73E9B5"; font.pixelSize: 10; font.bold: true; font.letterSpacing: 1.6 }
                         Text { text: root.totals.online + " of " + root.stations.length + " stations online"; color: "#F8FAFC"; font.pixelSize: 24; font.bold: true }
-                        Text { text: "Live demo simulation · All values are fictional"; color: "#A3D3BE"; font.pixelSize: 12 }
                     }
                     Rectangle {
                         width: 76; height: 76; radius: 38
@@ -188,7 +193,25 @@ Item {
                 Layout.fillWidth: true
                 Text { text: "Station Network"; color: "#F8FAFC"; font.pixelSize: 19; font.bold: true }
                 Item { Layout.fillWidth: true }
-                Text { text: "Select a station to inspect"; color: "#7E92A7"; font.pixelSize: 11 }
+                Text {
+                    text: root.stations.length
+                          ? (root.firstStationIndex + 1) + "–" + (root.firstStationIndex + root.stationsOnPage.length)
+                            + " of " + root.stations.length + " stations"
+                          : "No stations"
+                    color: "#94A3B8"; font.pixelSize: 11
+                }
+                ActionButton {
+                    text: "Previous"; tone: "neutral"
+                    visible: root.stationPageCount > 1
+                    enabled: root.stationPage > 0
+                    onClicked: root.stationPage--
+                }
+                ActionButton {
+                    text: "Next"; tone: "neutral"
+                    visible: root.stationPageCount > 1
+                    enabled: root.stationPage + 1 < root.stationPageCount
+                    onClicked: root.stationPage++
+                }
             }
             GridLayout {
                 Layout.fillWidth: true
@@ -196,7 +219,7 @@ Item {
                 columnSpacing: 13
                 rowSpacing: 13
                 Repeater {
-                    model: root.stations.slice(0, 6)
+                    model: root.stationsOnPage
                     delegate: Rectangle {
                         id: stationTile
                         required property var modelData
@@ -209,7 +232,11 @@ Item {
                             anchors.fill: parent; anchors.margins: 14; spacing: 8
                             RowLayout {
                                 Layout.fillWidth: true
-                                Text { text: stationTile.modelData.name; font.pixelSize: 14; font.bold: true; color: "#F8FAFC"; Layout.fillWidth: true; elide: Text.ElideRight }
+                                Text {
+                                    text: stationTile.modelData.name
+                                    font.pixelSize: 14; font.bold: true; color: "#F8FAFC"; Layout.fillWidth: true
+                                    wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+                                }
                                 Text {
                                     text: "● " + stationTile.modelData.status
                                     font.pixelSize: 10; font.bold: true
@@ -218,7 +245,7 @@ Item {
                             }
                             Text { text: stationTile.modelData.id + " · " + stationTile.modelData.location; color: "#8294AB"; font.pixelSize: 11; elide: Text.ElideRight; Layout.fillWidth: true }
                             Text {
-                                readonly property var health: Health.evaluate(stationTile.modelData, root.stateData.tickets || [])
+                                readonly property var health: Health.evaluate(stationTile.modelData, root.tickets)
                                 text: "HEALTH " + health.score + "/100  ·  " + health.label
                                 color: health.color
                                 font.pixelSize: 11
@@ -284,7 +311,6 @@ Item {
                     Item { Layout.fillHeight: true }
                 }
             }
-            Text { Layout.alignment: Qt.AlignHCenter; text: "FUTURERECYCLE · FICTIONAL NETWORK DEMONSTRATION"; color: "#53657A"; font.pixelSize: 10; font.bold: true }
         }
     }
 }

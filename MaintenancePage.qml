@@ -23,18 +23,22 @@ Item {
         createPopup.open()
     }
 
-    Flickable {
-        anchors.fill: parent; clip: true
-        contentHeight: body.implicitHeight + 28
+    ListView {
+        anchors.fill: parent
+        clip: true
+        spacing: 18
+        model: root.filtered
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-        ColumnLayout {
-            id: body; width: parent.width - 16; spacing: 18
+
+        header: ColumnLayout {
+            width: ListView.view.width - 16
+            spacing: 18
             RowLayout {
                 Layout.fillWidth: true
                 Column {
                     spacing: 5
                     Text { text: "Maintenance & Support"; color: "#F8FAFC"; font.pixelSize: 24; font.bold: true }
-                    Text { text: "Report equipment issues and track the fictional service lifecycle"; color: "#91A5BA"; font.pixelSize: 12 }
+                    Text { text: "Report equipment issues and track service requests"; color: "#91A5BA"; font.pixelSize: 12 }
                 }
                 Item { Layout.fillWidth: true }
                 ActionButton { text: "+ Create Ticket"; implicitWidth: 157; onClicked: root.openTicket(root.stateData.selectedStationId) }
@@ -64,39 +68,44 @@ Item {
                     }
                 }
             }
-            Repeater {
-                model: root.filtered
-                delegate: Rectangle {
-                    id: ticketCard
-                    required property var modelData
-                    Layout.fillWidth: true; Layout.preferredHeight: 153
-                    radius: 14; color: "#161F29"; border.color: "#293644"
-                    ColumnLayout {
-                        anchors.fill: parent; anchors.margins: 18; spacing: 10
-                        RowLayout {
-                            Layout.fillWidth: true; spacing: 12
-                            Text { text: ticketCard.modelData.title; color: "#F1F5F9"; font.bold: true; font.pixelSize: 15; Layout.fillWidth: true; elide: Text.ElideRight }
-                            Text { text: ticketCard.modelData.priority.toUpperCase(); color: ticketCard.modelData.priority === "High" ? "#FB7185" : "#FBBF24"; font.pixelSize: 10; font.bold: true }
-                            Rectangle {
-                                width: ticketStatusText.implicitWidth + 22; height: 26; radius: 13
-                                color: ticketCard.modelData.status === "Resolved" ? "#173B30" : "#453A27"
-                                Text { id: ticketStatusText; text: ticketCard.modelData.status; anchors.centerIn: parent; color: ticketCard.modelData.status === "Resolved" ? "#6EE7B7" : "#FCD34D"; font.pixelSize: 11; font.bold: true }
-                            }
-                        }
-                        Text { text: ticketCard.modelData.id + "  ·  " + ticketCard.modelData.stationId + " / " + root.stationName(ticketCard.modelData.stationId) + "  ·  " + ticketCard.modelData.category; color: "#9FB1C5"; font.pixelSize: 11; Layout.fillWidth: true; elide: Text.ElideRight }
-                        Text { text: ticketCard.modelData.description || "No additional details"; color: "#7D91A6"; font.pixelSize: 11; Layout.fillWidth: true; elide: Text.ElideRight }
-                        RowLayout {
-                            Layout.fillWidth: true; spacing: 9
-                            Text { text: new Date(ticketCard.modelData.updatedAt).toLocaleDateString(); color: "#71869C"; font.pixelSize: 11; Layout.fillWidth: true }
-                            ActionButton { visible: ticketCard.modelData.status === "Open"; text: "Start Work"; tone: "neutral"; implicitWidth: 105; onClicked: backend.setTicketStatus(ticketCard.modelData.id, "In Progress") }
-                            ActionButton { visible: ticketCard.modelData.status === "Open" || ticketCard.modelData.status === "In Progress"; text: "Resolve Ticket"; implicitWidth: 130; onClicked: backend.setTicketStatus(ticketCard.modelData.id, "Resolved") }
-                            ActionButton { visible: ticketCard.modelData.status === "Resolved"; text: "Reopen"; tone: "neutral"; implicitWidth: 90; onClicked: backend.setTicketStatus(ticketCard.modelData.id, "Open") }
-                        }
+            Item { Layout.preferredHeight: 18 }
+        }
+
+        delegate: Rectangle {
+            id: ticketCard
+            required property var modelData
+            width: ListView.view.width - 16; height: 153
+            radius: 14; color: "#161F29"; border.color: "#293644"
+            ColumnLayout {
+                anchors.fill: parent; anchors.margins: 18; spacing: 10
+                RowLayout {
+                    Layout.fillWidth: true; spacing: 12
+                    Text { text: ticketCard.modelData.title; color: "#F1F5F9"; font.bold: true; font.pixelSize: 15; Layout.fillWidth: true; elide: Text.ElideRight }
+                    Text { text: ticketCard.modelData.priority.toUpperCase(); color: ticketCard.modelData.priority === "High" ? "#FB7185" : "#FBBF24"; font.pixelSize: 10; font.bold: true }
+                    Rectangle {
+                        width: ticketStatusText.implicitWidth + 22; height: 26; radius: 13
+                        color: ticketCard.modelData.status === "Resolved" ? "#173B30" : "#453A27"
+                        Text { id: ticketStatusText; text: ticketCard.modelData.status; anchors.centerIn: parent; color: ticketCard.modelData.status === "Resolved" ? "#6EE7B7" : "#FCD34D"; font.pixelSize: 11; font.bold: true }
                     }
                 }
+                Text { text: ticketCard.modelData.id + "  ·  " + ticketCard.modelData.stationId + " / " + root.stationName(ticketCard.modelData.stationId) + "  ·  " + ticketCard.modelData.category; color: "#9FB1C5"; font.pixelSize: 11; Layout.fillWidth: true; elide: Text.ElideRight }
+                Text { text: ticketCard.modelData.description || "No additional details"; color: "#7D91A6"; font.pixelSize: 11; Layout.fillWidth: true; elide: Text.ElideRight }
+                RowLayout {
+                    Layout.fillWidth: true; spacing: 9
+                    Text { text: new Date(ticketCard.modelData.updatedAt).toLocaleDateString(); color: "#71869C"; font.pixelSize: 11; Layout.fillWidth: true }
+                    ActionButton { visible: ticketCard.modelData.status === "Open"; text: "Start Work"; tone: "neutral"; implicitWidth: 105; onClicked: backend.setTicketStatus(ticketCard.modelData.id, "In Progress") }
+                    ActionButton { visible: ticketCard.modelData.status === "Open" || ticketCard.modelData.status === "In Progress"; text: "Resolve Ticket"; implicitWidth: 130; onClicked: backend.setTicketStatus(ticketCard.modelData.id, "Resolved") }
+                    ActionButton { visible: ticketCard.modelData.status === "Resolved"; text: "Reopen"; tone: "neutral"; implicitWidth: 90; onClicked: backend.setTicketStatus(ticketCard.modelData.id, "Open") }
+                }
             }
+        }
+
+        footer: ColumnLayout {
+            width: ListView.view.width - 16
+            spacing: 18
+            Item { Layout.preferredHeight: 18 }
             Text { visible: root.filtered.length === 0; text: "No service tickets match these filters."; color: "#94A3B8"; font.pixelSize: 13 }
-            Text { text: "DEMO WORKFLOW · NO SERVICE TEAM IS CONTACTED"; color: "#60768B"; font.pixelSize: 10; font.bold: true; Layout.alignment: Qt.AlignHCenter }
+            Item { Layout.preferredHeight: 28 }
         }
     }
     Popup {
@@ -107,7 +116,7 @@ Item {
         contentItem: ColumnLayout {
             spacing: 11
             Text { text: "Create Support Ticket"; font.pixelSize: 20; font.bold: true; color: "#F8FAFC" }
-            Text { text: "Create a simulated equipment maintenance request."; color: "#92A6BB"; font.pixelSize: 12 }
+            Text { text: "Create an equipment maintenance request."; color: "#92A6BB"; font.pixelSize: 12 }
             Text { text: "STATION"; color: "#9AADC0"; font.pixelSize: 10; font.bold: true }
             DarkCombo {
                 id: ticketStationCombo; Layout.fillWidth: true

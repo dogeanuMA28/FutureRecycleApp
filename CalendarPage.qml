@@ -25,8 +25,27 @@ Item {
         }
     }
     readonly property var schedulableJobs: jobs.filter(function(j){ return j.status === "Requested" || j.status === "Scheduled" })
-    readonly property var selectedDayJobs: jobs.filter(function(j){ return j.scheduledFor === root.selectedDay && j.status === "Scheduled" })
     readonly property var upcomingJobs: jobs.filter(function(j){ return j.status === "Scheduled" && j.scheduledFor }).sort(function(a,b){ return a.scheduledFor.localeCompare(b.scheduledFor) })
+    readonly property var jobsByDay: {
+        var days = Object.create(null)
+        for (var job of upcomingJobs) {
+            var day = job.scheduledFor
+            if (!days[day])
+                days[day] = []
+            days[day].push(job)
+        }
+        return days
+    }
+    readonly property var selectedDayJobs: {
+        var slotOrder = ["Morning", "Afternoon", "Evening"]
+        function rank(slot) {
+            var index = slotOrder.indexOf(slot)
+            return index < 0 ? slotOrder.length : index
+        }
+        return (jobsByDay[selectedDay] || []).slice().sort(function(a, b) {
+            return rank(a.scheduledSlot) - rank(b.scheduledSlot)
+        })
+    }
     readonly property var calendarCells: root.makeCells()
 
     function stationName(sid) {
@@ -43,7 +62,7 @@ Item {
         for (var i=0;i<42;i++) {
             var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)
             var key = iso(d)
-            var matching = jobs.filter(function(j){return j.status === "Scheduled" && j.scheduledFor === key}).length
+            var matching = (jobsByDay[key] || []).length
             result.push({ day:d.getDate(), date:key, thisMonth:d.getMonth() === displayedMonth.getMonth(), past:key < today, pickups:matching })
         }
         return result
@@ -159,21 +178,38 @@ Item {
                             }
                         }
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: "#354452" }
-                        Text { text: "PICKUPS ON " + root.selectedDay; font.pixelSize: 10; font.bold: true; color: "#91A5BA" }
-                        Repeater {
+                        Text { text: "PICKUPS ON " + root.selectedDay + " (" + root.selectedDayJobs.length + ")"; font.pixelSize: 10; font.bold: true; color: "#91A5BA" }
+                        ListView {
+                            id: dayPickupList
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            spacing: 8
+                            boundsBehavior: Flickable.StopAtBounds
                             model: root.selectedDayJobs
+                            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                            Connections {
+                                target: root
+                                function onSelectedDayChanged() { dayPickupList.positionViewAtBeginning() }
+                            }
+
                             delegate: Rectangle {
                                 required property var modelData
-                                Layout.fillWidth: true; Layout.preferredHeight: 45; radius: 8; color: "#213746"
+                                width: dayPickupList.width - 12; height: 45; radius: 8; color: "#213746"
                                 Column {
                                     anchors.centerIn: parent; spacing: 3
                                     Text { text: modelData.id + " · " + modelData.material; font.bold: true; font.pixelSize: 11; color: "#EAF4FA" }
                                     Text { text: modelData.scheduledSlot + " · " + modelData.stationId; font.pixelSize: 10; color: "#91AABB" }
                                 }
                             }
+                            Text {
+                                width: dayPickupList.width
+                                visible: dayPickupList.count === 0
+                                text: "No pickups scheduled for this day."
+                                font.pixelSize: 11; color: "#8297AB"; wrapMode: Text.WordWrap
+                            }
                         }
-                        Text { visible: root.selectedDayJobs.length === 0; text: "No pickups scheduled for this day."; font.pixelSize: 11; color: "#8297AB"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        Item { Layout.fillHeight: true }
                     }
                 }
             }
@@ -206,14 +242,13 @@ Item {
                 }
             }
             Text { visible: root.upcomingJobs.length === 0; text: "No upcoming pickups. Create a collection request, then schedule it above."; color: "#92A6BA"; font.pixelSize: 12 }
-            Text { text: "DEMO CALENDAR · APPOINTMENTS ARE NOT SENT TO A REAL COLLECTION TEAM"; font.pixelSize: 10; color: "#657B90"; Layout.alignment: Qt.AlignHCenter }
         }
     }
     Dialog {
         id: completion; property string jobId: ""; anchors.centerIn: parent; modal: true
-        title: "Confirm simulated collection"; standardButtons: Dialog.Yes | Dialog.No
+        title: "Confirm collection"; standardButtons: Dialog.Yes | Dialog.No
         onAccepted: backend.setCollectionStatus(jobId,"Completed")
-        contentItem: Text { width: 330; text: "Record this scheduled pickup as completed? The selected container will be emptied."; wrapMode: Text.WordWrap; color: "#E8F1F8" }
+        contentItem: Text { width: 330; text: "Mark this pickup as completed? The selected container will be emptied."; wrapMode: Text.WordWrap; color: "#E8F1F8" }
         background: Rectangle { radius: 12; color: "#21313F"; border.color: "#42566A" }
     }
     // Create a collection and schedule it from the calendar in one workflow.

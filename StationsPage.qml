@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "Health.js" as Health
 
 Item {
     id: root
@@ -8,6 +9,7 @@ Item {
     signal collectionRequested(string stationId, string material)
     signal maintenanceRequested(string stationId)
     readonly property var stations: stateData.stations || []
+    readonly property var tickets: stateData.tickets || []
     readonly property var selected: {
         for (var i = 0; i < stations.length; i++)
             if (stations[i].id === stateData.selectedStationId) return stations[i]
@@ -64,6 +66,7 @@ Item {
                             delegate: Rectangle {
                                 id: listCard
                                 required property var modelData
+                                readonly property var health: Health.evaluate(listCard.modelData, root.tickets)
                                 Layout.fillWidth: true; Layout.preferredHeight: 86
                                 radius: 11
                                 color: root.stateData.selectedStationId === modelData.id ? "#1A3A32" : hover.hovered ? "#22313D" : "#1C2833"
@@ -74,7 +77,7 @@ Item {
                                     RowLayout {
                                         Layout.fillWidth: true
                                         Text { text: listCard.modelData.name; Layout.fillWidth: true; color: "#F8FAFC"; font.pixelSize: 13; font.bold: true; elide: Text.ElideRight }
-                                        Text { text: "●"; color: listCard.modelData.status === "Online" ? "#34D399" : "#FBBF24"; font.pixelSize: 11 }
+                                        Text { text: "●"; color: listCard.health.color; font.pixelSize: 11 }
                                     }
                                     Text { text: listCard.modelData.id + " · " + listCard.modelData.location; color: "#93A4B8"; font.pixelSize: 11; elide: Text.ElideRight; Layout.fillWidth: true }
                                     Text { text: listCard.modelData.status.toUpperCase(); color: listCard.modelData.status === "Online" ? "#6EE7B7" : "#FBBF24"; font.pixelSize: 10; font.bold: true }
@@ -138,7 +141,7 @@ Item {
 
                 StationHealth {
                     station: root.selected
-                    tickets: root.stateData.tickets || []
+                    tickets: root.tickets
                 }
 
                 Rectangle {
@@ -156,6 +159,10 @@ Item {
                                     id: binCard
                                     required property string modelData
                                     readonly property int fill: root.selected ? root.selected.bins[modelData] : 0
+                                    readonly property bool outOfService: root.selected && root.tickets.some(function(ticket) {
+                                        return ticket.stationId === root.selected.id && ticket.blockedMaterial === binCard.modelData
+                                                && (ticket.status === "Open" || ticket.status === "In Progress")
+                                    })
                                     readonly property color accent: modelData === "plastic" ? "#10B981" : modelData === "paper" ? "#60A5FA" : "#A78BFA"
                                     Layout.fillWidth: true; Layout.fillHeight: true
                                     radius: 11; color: "#1D2934"; border.color: "#314151"
@@ -173,7 +180,7 @@ Item {
                                                 Rectangle {
                                                     anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                                                     height: parent.height * binCard.fill / 100
-                                                    color: binCard.fill >= 80 ? "#F59E0B" : binCard.accent
+                                                    color: binCard.fill >= 100 ? "#FB7185" : binCard.fill >= 80 ? "#F59E0B" : binCard.accent
                                                     opacity: 0.86
                                                     Behavior on height { NumberAnimation { duration: 580; easing.type: Easing.OutCubic } }
                                                 }
@@ -181,8 +188,8 @@ Item {
                                             }
                                         }
                                         Text {
-                                            text: binCard.fill >= 80 ? "⚠ Almost full" : "● Operational"
-                                            color: binCard.fill >= 80 ? "#FBBF24" : "#6EE7B7"
+                                            text: binCard.outOfService ? "⚠ Out of service" : binCard.fill >= 100 ? "⚠ Full" : binCard.fill >= 80 ? "⚠ Almost full" : "● Operational"
+                                            color: binCard.outOfService || binCard.fill >= 100 ? "#FB7185" : binCard.fill >= 80 ? "#FBBF24" : "#6EE7B7"
                                             font.pixelSize: 10
                                             Layout.alignment: Qt.AlignHCenter
                                         }
@@ -254,11 +261,9 @@ Item {
                                 contentItem: Text { text: parent.text; color: "#FDA4AF"; font.pixelSize: 12; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                             }
                         }
-                        Text { text: "Operations are simulated and saved locally."; color: "#73879B"; font.pixelSize: 11 }
                     }
                 }
 
-                Text { Layout.alignment: Qt.AlignHCenter; text: "SIMULATION MODE · NO PHYSICAL DEVICES CONNECTED"; color: "#62768C"; font.pixelSize: 10; font.bold: true }
             }
         }
     }

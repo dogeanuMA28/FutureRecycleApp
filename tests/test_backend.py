@@ -4,6 +4,8 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from threading import Event
+from unittest.mock import patch
 
 from backend import Backend, load_demo_seed, normalize_state, VERSION
 
@@ -16,6 +18,74 @@ class FutureRecycleBackendTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def test_background_save_keeps_latest_snapshot_and_flushes_at_exit(self):
+        app = Backend(data_file=self.path, save_in_background=True)
+        started = Event()
+        release = Event()
+        writes = []
+        write_state = app._write_state
+
+        def delayed_write(snapshot):
+            writes.append(snapshot)
+            started.set()
+            release.wait(timeout=5)
+            write_state(snapshot)
+
+        with patch.object(app, "_write_state", side_effect=delayed_write):
+            try:
+                ticket = app.createTicket("FR-002", "Sensor check", "Sensor", "High", "")
+                self.assertTrue(started.wait(timeout=5))
+                app.setTicketStatus(ticket, "In Progress")
+                app.setTicketStatus(ticket, "Resolved")
+                on_disk = json.loads(self.path.read_text(encoding="utf-8"))
+                self.assertNotEqual(on_disk["tickets"][0]["id"], ticket)
+            finally:
+                release.set()
+                app.finish_saves()
+
+        self.assertEqual([state["tickets"][0]["status"] for state in writes], ["Open", "Resolved"])
+        on_disk = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(on_disk["tickets"][0]["id"], ticket)
+        self.assertEqual(on_disk["tickets"][0]["status"], "Resolved")
+
+    def test_dashboard_ticket_update_only_sends_changed_sections(self):
+        initial = json.loads(self.app.dashboardState())
+        updates = []
+        self.app.dashboardChanged.connect(lambda update: updates.append(json.loads(update)))
+
+        ticket = self.app.createTicket("FR-002", "Sensor check", "Sensor", "High", "")
+
+        self.assertEqual(set(updates[0]) - {"forecasts"}, {"tickets", "activity", "alerts"})
+        self.assertEqual(updates[0]["tickets"][0]["id"], ticket)
+        self.assertEqual(initial | updates[0], json.loads(self.app.dashboardState()))
+
+    def test_repeated_outage_waits_for_manual_resolution_after_reload(self):
+        first = self.app.start_station_outage("FR-001", 1)
+        self.assertTrue(self.app.setTicketStatus(first, "Resolved"))
+        repeated = self.app.start_station_outage("FR-001", 0, repeated=True)
+
+        restored = Backend(data_file=self.path)
+        self.assertEqual(restored._station("FR-001")["status"], "Offline")
+        ticket = next(t for t in restored.state["tickets"] if t["id"] == repeated)
+        self.assertEqual((ticket["status"], ticket["resolveAt"]), ("Open", 0))
+        self.assertTrue(restored.setTicketStatus(repeated, "Resolved"))
+        self.assertEqual(restored._station("FR-001")["status"], "Online")
+
+    def test_contaminated_bin_blocks_normal_use_until_inspection_ends(self):
+        sid = "FR-003"
+        self.app.setStatus(sid, "Online")
+        self.assertTrue(self.app.simulate_contamination_reading(sid, "plastic", 3, 1))
+        restored = Backend(data_file=self.path)
+        self.assertIn((sid, "plastic"), restored.blocked_bins())
+        self.assertFalse(restored.requestCollection(sid, "plastic", "Collect"))
+        self.assertEqual(restored.scanFileAtStation("plastic.jpg", sid)["status"], "Manual review")
+        self.assertEqual(restored.scanFileAtStation("paper.jpg", sid)["status"], "Sorted")
+
+        ticket = next(t for t in restored.state["tickets"] if t["title"] == "Contaminated plastic bin")
+        self.assertTrue(restored.setTicketStatus(ticket["id"], "Resolved"))
+        self.assertNotIn((sid, "plastic"), restored.blocked_bins())
+        self.assertEqual(restored.scanFileAtStation("plastic.jpg", sid)["status"], "Sorted")
 
     def test_station_management_and_scan(self):
         sid = self.app.addStation("Harbor Square", "South District")

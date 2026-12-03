@@ -3,7 +3,7 @@
   "stations": [
     {
       "id": "FR-001",
-      "name": "Central Park",
+      "name": "Bucharest Central Park",
       "location": "Bucharest, Romania",
       "status": "Online",
       "bins": {
@@ -28,7 +28,7 @@
     },
     {
       "id": "FR-002",
-      "name": "University Campus",
+      "name": "Cluj-Napoca University Campus",
       "location": "Cluj-Napoca, Romania",
       "status": "Online",
       "bins": {
@@ -53,7 +53,7 @@
     },
     {
       "id": "FR-003",
-      "name": "Green Residence",
+      "name": "Timișoara Green Residence",
       "location": "Timișoara, Romania",
       "status": "Maintenance",
       "bins": {
@@ -78,7 +78,7 @@
     },
     {
       "id": "FR-004",
-      "name": "Riverside Hub",
+      "name": "Iași Riverside Hub",
       "location": "Iași, Romania",
       "status": "Online",
       "bins": {
@@ -103,7 +103,7 @@
     },
     {
       "id": "FR-005",
-      "name": "Mountain View",
+      "name": "Brașov Mountain View",
       "location": "Brașov, Romania",
       "status": "Online",
       "bins": {
@@ -128,7 +128,7 @@
     },
     {
       "id": "FR-006",
-      "name": "Harbor Square",
+      "name": "Constanța Harbor Square",
       "location": "Constanța, Romania",
       "status": "Online",
       "bins": {
@@ -153,7 +153,7 @@
     },
     {
       "id": "FR-007",
-      "name": "Old Town",
+      "name": "Sibiu Old Town",
       "location": "Sibiu, Romania",
       "status": "Online",
       "bins": {
@@ -178,7 +178,7 @@
     },
     {
       "id": "FR-008",
-      "name": "West Market",
+      "name": "Oradea West Market",
       "location": "Oradea, Romania",
       "status": "Online",
       "bins": {
@@ -203,7 +203,7 @@
     },
     {
       "id": "FR-009",
-      "name": "South Gate",
+      "name": "Craiova South Gate",
       "location": "Craiova, Romania",
       "status": "Online",
       "bins": {
@@ -440,7 +440,7 @@
       "stationId": "FR-001",
       "material": "metal",
       "status": "Completed",
-      "note": "Routine pickup demonstration",
+      "note": "Routine pickup",
       "createdAt": "2026-11-22T16:57:54+00:00",
       "updatedAt": "2026-11-23T16:57:54+00:00",
       "completedAt": "2026-11-23T16:57:54+00:00",
@@ -457,7 +457,7 @@
       "category": "Hardware",
       "priority": "High",
       "status": "In Progress",
-      "description": "Example service ticket for the demo station.",
+      "description": "Station equipment service request.",
       "createdAt": "2026-11-26T15:27:54+00:00",
       "updatedAt": "2026-11-26T16:07:54+00:00",
       "demo": true
@@ -469,7 +469,7 @@
       "category": "Sensor",
       "priority": "Low",
       "status": "Resolved",
-      "description": "Demonstration of a completed service request.",
+      "description": "Completed equipment service request.",
       "createdAt": "2026-11-21T16:57:54+00:00",
       "updatedAt": "2026-11-22T16:57:54+00:00",
       "demo": true
@@ -481,7 +481,7 @@
       "type": "Scan",
       "stationId": "FR-001",
       "title": "Plastic Bottle sorted",
-      "details": "Plastic · simulated recognition",
+      "details": "Plastic · filename classification",
       "createdAt": "2026-11-26T16:54:54+00:00"
     },
     {
@@ -489,7 +489,7 @@
       "type": "Scan",
       "stationId": "FR-002",
       "title": "Paper / Cardboard sorted",
-      "details": "Paper · simulated recognition",
+      "details": "Paper · filename classification",
       "createdAt": "2026-11-26T16:47:54+00:00"
     },
     {

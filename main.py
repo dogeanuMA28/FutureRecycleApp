@@ -34,14 +34,16 @@ def main():
     login_engine.rootContext().setContextProperty("session", session)
     login_window = load_window(login_engine, "Login.qml")
     dashboard_engine = None
+    backend = None
 
     def update_window():
-        nonlocal dashboard_engine
+        nonlocal backend, dashboard_engine
         if session.username and dashboard_engine is None:
             dashboard_engine = QQmlApplicationEngine(app)
-            backend = Backend(parent=dashboard_engine, data_file=data_dir / "state.json")
+            if backend is None:
+                backend = Backend(parent=app, data_file=data_dir / "state.json", save_in_background=True)
             dashboard_engine.rootContext().setContextProperty("backend", backend)
-            dashboard_engine.rootContext().setContextProperty("simulator", EmergencySimulator(backend))
+            dashboard_engine.rootContext().setContextProperty("simulator", EmergencySimulator(backend, dashboard_engine))
             dashboard_engine.rootContext().setContextProperty("fleetSimulation", FleetSimulation(dashboard_engine))
             dashboard_engine.rootContext().setContextProperty("session", session)
             try:
@@ -66,6 +68,8 @@ def main():
             dashboard_engine.deleteLater()
         login_engine.deleteLater()
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        if backend is not None:
+            backend.finish_saves()
         session.close()
 
 

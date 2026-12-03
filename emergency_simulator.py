@@ -8,9 +8,7 @@ from datetime import date, timedelta
 
 from PySide6.QtCore import QObject, Property, Qt, QTimer, Signal, Slot
 
-from backend import COLLECTION_ACTIVE, FULL_ALERT_LEVEL, TICKET_ACTIVE
-
-PERIODIC_PICKUP_NOTE = "Simulated route pickup"
+from backend import COLLECTION_ACTIVE, FULL_ALERT_LEVEL, PERIODIC_PICKUP_NOTE, TICKET_ACTIVE
 
 
 def station_city(station):
@@ -57,12 +55,14 @@ class EmergencySimulator(QObject):
     seconds_between_stops = 2
     routeChanged = Signal()
 
-    def __init__(self, backend):
-        super().__init__(backend)
+    def __init__(self, backend, parent=None):
+        super().__init__(backend if parent is None else parent)
         self.backend = backend
         self.refill_tick = 0
         self.overflow_bins = set()
-        backend.stateChanged.connect(self.routeChanged)
+        self.contamination_bin = None
+        self.repeated_outage_running = False
+        backend.routeInputsChanged.connect(self.routeChanged)
         self.generation_timer = QTimer(self)
         self.generation_timer.timeout.connect(self._create_emergency)
         self.route_timer = QTimer(self)
@@ -140,7 +140,9 @@ class EmergencySimulator(QObject):
             return
         pending = {(job["stationId"], job["material"]) for job in state["collections"]
                    if job["status"] in COLLECTION_ACTIVE}
-        unavailable = pending | self.overflow_bins
+        unavailable = pending | self.overflow_bins | self.backend.blocked_bins()
+        if self.contamination_bin:
+            unavailable.add(self.contamination_bin)
         bins_by_station = {
             station["id"]: [material for material, fill in station["bins"].items()
                             if fill > 0 and (station["id"], material) not in unavailable]
@@ -160,14 +162,16 @@ class EmergencySimulator(QObject):
             deadline = first_stop + index * self.seconds_between_stops
             self.backend.request_collection(sid, material, PERIODIC_PICKUP_NOTE, deadline)
         self._resolve_due_requests()
-        self.backend.notice.emit("Simulated pickup route ready in Stations → Map.")
+        self.backend.notice.emit("Pickup route ready in Stations → Map.")
 
     def _available_bins(self):
         state = self.backend.state
         online = {station["id"] for station in state["stations"] if station["status"] == "Online"}
         pending = {(job["stationId"], job["material"]) for job in state["collections"]
                    if job["status"] in COLLECTION_ACTIVE}
-        unavailable = pending | self.overflow_bins
+        unavailable = pending | self.overflow_bins | self.backend.blocked_bins()
+        if self.contamination_bin:
+            unavailable.add(self.contamination_bin)
         return [row for row in state["forecasts"] if row["stationId"] in online
                 and row["dailyRate"] > 0 and (row["stationId"], row["material"]) not in unavailable]
 
@@ -175,7 +179,7 @@ class EmergencySimulator(QObject):
     def runOverflowPickup(self):
         bins = self._available_bins()
         if not bins:
-            self.backend.notice.emit("No online bin with a fill rate is available for the overflow demo.")
+            self.backend.notice.emit("No online bin with a fill rate is available for the overflow pickup scenario.")
             return
         target = max(bins, key=lambda row: row["fill"])
         sid, material, fill = target["stationId"], target["material"], target["fill"]
@@ -189,7 +193,7 @@ class EmergencySimulator(QObject):
             level = max(current, min(FULL_ALERT_LEVEL, current + step))
             if not self.backend.advance_simulated_fill(sid, material, current, level):
                 self.overflow_bins.discard((sid, material))
-                self.backend.notice.emit("Overflow demo stopped because the bin changed.")
+                self.backend.notice.emit("Overflow pickup stopped because the bin changed.")
                 return
             if level >= FULL_ALERT_LEVEL:
                 self.overflow_bins.discard((sid, material))
@@ -198,7 +202,7 @@ class EmergencySimulator(QObject):
                 return
             QTimer.singleShot(1000, self, lambda: tick(level))
 
-        self.backend.notice.emit(f"Overflow demo started for {sid} · {material}.")
+        self.backend.notice.emit(f"Overflow pickup started for {sid} · {material}.")
         QTimer.singleShot(1000, self, lambda: tick(fill))
 
     @Slot()
@@ -206,10 +210,10 @@ class EmergencySimulator(QObject):
         state = self.backend.state
         online = [s["id"] for s in state["stations"] if s["status"] == "Online"]
         if not online:
-            self.backend.notice.emit("An online station is needed for the recovery demo.")
+            self.backend.notice.emit("An online station is needed for station recovery.")
             return
         sid = state["selectedStationId"] if state["selectedStationId"] in online else online[0]
-        self.backend.notice.emit(f"Simulating missed heartbeats for {sid}.")
+        self.backend.notice.emit(f"Checking missed heartbeats for {sid}.")
         retry_delays = [2 ** attempt for attempt in range(2)]
 
         def heartbeat(missed):
@@ -228,6 +232,69 @@ class EmergencySimulator(QObject):
                 self._resolve_due_requests()
 
         heartbeat(0)
+
+    @Slot()
+    def runRepeatedOutage(self):
+        if self.repeated_outage_running:
+            self.backend.notice.emit("The repeated outage scenario is already running.")
+            return
+        state = self.backend.state
+        online = [station["id"] for station in state["stations"] if station["status"] == "Online"]
+        if not online:
+            self.backend.notice.emit("An online station is needed for the repeated outage scenario.")
+            return
+        sid = state["selectedStationId"] if state["selectedStationId"] in online else online[0]
+        ticket_id = self.backend.start_station_outage(sid, time.time() + 2)
+        if not ticket_id:
+            return
+        self.repeated_outage_running = True
+        self._resolve_due_requests()
+
+        def drop_again():
+            self.repeated_outage_running = False
+            current = self.backend.state
+            if (current["scenarioAppliedAt"] != state["scenarioAppliedAt"]
+                    or current["lastScenario"] != state["lastScenario"]
+                    or not any(t["id"] == ticket_id and t["status"] == "Resolved" for t in current["tickets"])):
+                return
+            self.backend.start_station_outage(sid, 0, repeated=True)
+
+        QTimer.singleShot(4500, self, drop_again)
+
+    @Slot()
+    def runContaminatedBin(self):
+        if self.contamination_bin:
+            self.backend.notice.emit("The contaminated bin scenario is already running.")
+            return
+        state = self.backend.state
+        pending = {(job["stationId"], job["material"]) for job in state["collections"]
+                   if job["status"] in COLLECTION_ACTIVE}
+        unavailable = pending | self.overflow_bins | self.backend.blocked_bins()
+        bins = [(station["id"], material) for station in state["stations"] if station["status"] == "Online"
+                for material in station["bins"] if (station["id"], material) not in unavailable]
+        if not bins:
+            self.backend.notice.emit("An available bin at an online station is needed for the contamination scenario.")
+            return
+        sid, material = min(bins, key=lambda pair: pair[0] != state["selectedStationId"])
+        self.contamination_bin = (sid, material)
+
+        def reading(number):
+            current = self.backend.state
+            if (current["scenarioAppliedAt"] != state["scenarioAppliedAt"]
+                    or current["lastScenario"] != state["lastScenario"]):
+                self.contamination_bin = None
+                return
+            deadline = time.time() + 8 if number == 3 else 0
+            if not self.backend.simulate_contamination_reading(sid, material, number, deadline):
+                self.contamination_bin = None
+                self.backend.notice.emit("The contamination scenario stopped because the bin is no longer available.")
+            elif deadline:
+                self.contamination_bin = None
+                self._resolve_due_requests()
+            else:
+                QTimer.singleShot(800, self, lambda: reading(number + 1))
+
+        reading(1)
 
     @Slot()
     def runPreventivePickup(self):

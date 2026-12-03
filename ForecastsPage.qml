@@ -34,7 +34,7 @@ Item {
                 Column {
                     spacing: 5
                     Text { text: "Container Fill Forecasts"; color: "#F8FAFC"; font.pixelSize: 24; font.bold: true }
-                    Text { text: "Estimate upcoming collections from configurable demo fill rates"; color: "#94A3B8"; font.pixelSize: 12 }
+                    Text { text: "Estimate upcoming collections using configurable fill rates"; color: "#94A3B8"; font.pixelSize: 12 }
                 }
                 Item { Layout.fillWidth: true }
                 Rectangle {
@@ -46,7 +46,7 @@ Item {
                 Layout.fillWidth: true; columns: 3; columnSpacing: 13
                 MetricCard { label: "MONITORED BINS"; amount: root.forecasts.length.toString(); note: "Across the network"; accent: "#60A5FA" }
                 MetricCard { label: "COLLECTIONS SOON"; amount: root.urgent.toString(); note: "Within 3 days or already critical"; accent: "#FBBF24" }
-                MetricCard { label: "SIMULATED DAILY RATE"; amount: "0–30%"; note: "Editable per station and material"; accent: "#34D399" }
+                MetricCard { label: "DAILY FILL RATE"; amount: "0–30%"; note: "Editable per station and material"; accent: "#34D399" }
             }
             Rectangle {
                 Layout.fillWidth: true; Layout.preferredHeight: 80; radius: 12; color: "#1C3034"; border.color: "#2D6C55"
@@ -55,7 +55,7 @@ Item {
                     Text { text: "i"; font.pixelSize: 26; color: "#6EE7B7"; font.bold: true }
                     Text {
                         Layout.fillWidth: true
-                        text: "Forecast = (100% − current fill) ÷ simulated daily fill rate. These values are illustrative assumptions, not sensor readings or trained predictions."
+                        text: "Forecast = (100% − current fill) ÷ configured daily fill rate."
                         color: "#C1E8D8"; font.pixelSize: 12; wrapMode: Text.WordWrap
                     }
                 }
@@ -98,7 +98,7 @@ Item {
                                 Layout.fillWidth: true; height: 9; radius: 4; color: "#293946"
                                 Rectangle { height: parent.height; width: parent.width * forecastCard.modelData.fill / 100; radius: 4; color: root.color(forecastCard.modelData) }
                             }
-                            Text { text: forecastCard.modelData.dailyRate.toFixed(1) + "% / simulated day · projected date " + (forecastCard.modelData.projectedDate || "unavailable"); color: "#8299AF"; font.pixelSize: 10 }
+                            Text { text: forecastCard.modelData.dailyRate.toFixed(1) + "% / day · projected date " + (forecastCard.modelData.projectedDate || "unavailable"); color: "#8299AF"; font.pixelSize: 10 }
                         }
                         Column {
                             spacing: 5
@@ -113,7 +113,6 @@ Item {
                     }
                 }
             }
-            Text { text: "DEMO FORECAST · NO HISTORICAL MODEL, REAL-WORLD SENSOR OR AUTOMATIC DISPATCH"; font.pixelSize: 10; color: "#657B90"; Layout.alignment: Qt.AlignHCenter }
         }
     }
     Popup {
@@ -124,7 +123,7 @@ Item {
             spacing: 12
             Text { text: "Configure Daily Fill Rate"; color: "#F8FAFC"; font.bold: true; font.pixelSize: 19 }
             Text { text: root.editingId + " · " + root.editingMaterial.toUpperCase(); color: "#9FB3C6"; font.pixelSize: 12 }
-            Text { text: "Simulated rate: " + root.editingRate.toFixed(1) + "% per day"; color: "#6EE7B7"; font.pixelSize: 16; font.bold: true }
+            Text { text: "Fill rate: " + root.editingRate.toFixed(1) + "% per day"; color: "#6EE7B7"; font.pixelSize: 16; font.bold: true }
             Slider {
                 Layout.fillWidth: true; from: 0; to: 30; stepSize: .5
                 value: root.editingRate
@@ -135,7 +134,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 ActionButton { text: "Cancel"; tone: "neutral"; Layout.fillWidth: true; onClicked: rateDialog.close() }
-                ActionButton { text: "Save Demo Rate"; Layout.fillWidth: true; onClicked: { backend.setDailyFillRate(root.editingId, root.editingMaterial, root.editingRate); rateDialog.close() } }
+                ActionButton { text: "Save Fill Rate"; Layout.fillWidth: true; onClicked: { backend.setDailyFillRate(root.editingId, root.editingMaterial, root.editingRate); rateDialog.close() } }
             }
         }
     }

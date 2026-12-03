@@ -7,6 +7,7 @@ Item {
     id: root
     property var stateData: ({})
     readonly property var stations: stateData.stations || []
+    readonly property var tickets: stateData.tickets || []
     readonly property string selectedId: stateData.selectedStationId || ""
     readonly property var selectedStation: {
         for (var i = 0; i < stations.length; i++) {
@@ -42,7 +43,7 @@ Item {
             Column {
                 spacing: 5
                 Text { text: "Romania Station Network"; color: "#F8FAFC"; font.pixelSize: 24; font.bold: true }
-                Text { text: "Real-world map · fictional station coordinates · drag to pan, scroll to zoom"; color: "#94A3B8"; font.pixelSize: 11 }
+                Text { text: "Drag to pan and scroll to zoom"; color: "#94A3B8"; font.pixelSize: 11 }
             }
             Item { Layout.fillWidth: true }
             ActionButton {
@@ -73,7 +74,7 @@ Item {
                     return station.id + " " + station.name
                 }).join(" → ")
                 if (root.periodicRouteActive)
-                    return "Simulated pickups remaining · " + stops
+                    return "Pickups remaining · " + stops
                 return root.pickupRoute.length < 2
                        ? "Pickup route needs pending collections at two or more stations in the same city."
                        : "Suggested pickup order · " + stops
@@ -102,6 +103,7 @@ Item {
                     source: "RomaniaMap.qml"
                     onLoaded: {
                         item.stations = Qt.binding(function() { return root.stations })
+                        item.tickets = Qt.binding(function() { return root.tickets })
                         item.selectedId = Qt.binding(function() { return root.selectedId })
                         item.placing = Qt.binding(function() { return root.placementMode })
                         item.pickupRoute = Qt.binding(function() { return root.pickupRoute })
@@ -183,7 +185,7 @@ Item {
                             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: "#2B3A48" }
                             RowLayout {
                                 Layout.fillWidth: true
-                                readonly property var health: Health.evaluate(root.selectedStation, root.stateData.tickets || [])
+                                readonly property var health: Health.evaluate(root.selectedStation, root.tickets)
                                 Text { text: "HEALTH SCORE"; color: "#93A6B9"; font.pixelSize: 11; font.bold: true }
                                 Item { Layout.fillWidth: true }
                                 Text { text: parent.health.score + "/100 · " + parent.health.label; color: parent.health.color; font.pixelSize: 11; font.bold: true }
@@ -208,7 +210,7 @@ Item {
                             Text {
                                 Layout.fillWidth: true
                                 wrapMode: Text.WordWrap
-                                text: "Approximate demo placement · Not a real GPS measurement"
+                                text: "Approximate station position"
                                 color: "#6E849A"; font.pixelSize: 10
                             }
                         }
@@ -239,8 +241,9 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
-                        text: root.placementMode ? "Click the map to save this demo station's position." : "Collection requests do not dispatch real crews."
-                        color: root.placementMode ? "#6EE7B7" : "#718498"
+                        visible: root.placementMode
+                        text: "Click the map to save this station's position."
+                        color: "#6EE7B7"
                         font.pixelSize: 10
                     }
                 }
@@ -260,7 +263,7 @@ Item {
                 }
             }
             Item { Layout.fillWidth: true }
-            Text { text: root.stations.length + " demo stations · © OpenStreetMap contributors"; color: "#8297A9"; font.pixelSize: 10 }
+            Text { text: root.stations.length + " stations · © OpenStreetMap contributors"; color: "#8297A9"; font.pixelSize: 10 }
         }
     }
 }

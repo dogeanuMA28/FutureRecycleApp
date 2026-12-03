@@ -9,9 +9,12 @@ Item {
     property string stationFilter: "all"
     property string period: "30d"
     readonly property var stations: stateData.stations || []
+    readonly property var history: stateData.history
+    readonly property var collections: stateData.collections
+    readonly property var tickets: stateData.tickets
     readonly property var report: {
-        // Explicitly depend on stateData so this refreshes after every backend commit.
-        var snapshot = root.stateData
+        // The summary reads these four sections in the backend.
+        var inputs = [root.stations, root.history, root.collections, root.tickets]
         return backend.reportSummary(root.stationFilter, root.period)
     }
     function pct(n, d) { return d > 0 ? Math.round(n * 100 / d) : 0 }
@@ -71,7 +74,7 @@ Item {
                     Text { text: "ⓘ"; font.pixelSize: 27; color: "#6EE7B7" }
                     Text {
                         Layout.fillWidth: true
-                        text: "LIFETIME COUNTS are cumulative for each station. Period-based figures below count only recent recorded scan / collection / ticket events. Weight and CO₂ are not estimated because this demo has no scales or validated conversion data."
+                        text: "LIFETIME COUNTS are cumulative for each station. Period-based figures below count only recent recorded scan / collection / ticket events. Weight and CO₂ are unavailable."
                         color: "#B5D9CA"; font.pixelSize: 11; wrapMode: Text.WordWrap
                     }
                 }
@@ -131,10 +134,8 @@ Item {
                     anchors.fill: parent; anchors.margins: 20; spacing: 9
                     Text { text: "What the CSV contains"; color: "#F8FAFC"; font.pixelSize: 16; font.bold: true }
                     Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "One row per selected station: lifetime material counts, current bin levels and period-filtered counts of sorted scans, manual reviews, completed pickups and resolved maintenance tickets."; color: "#9EAFBF"; font.pixelSize: 12 }
-                    Text { text: "Everything is fictional demo data. No PDF service, email delivery or live ERP integration."; color: "#71869C"; font.pixelSize: 11 }
                 }
             }
-            Text { text: "DEMONSTRATION REPORT · NOT A CERTIFIED ENVIRONMENTAL ASSESSMENT"; Layout.alignment: Qt.AlignHCenter; color: "#60768B"; font.pixelSize: 10; font.bold: true }
         }
     }
 }

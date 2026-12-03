@@ -4,8 +4,9 @@ import QtQuick.Layouts
 
 Dialog {
     id: root
-    title: "Fleet Simulation"
-    modal: true
+    title: "Fleet Scenarios"
+    modal: false
+    closePolicy: Popup.CloseOnEscape
     anchors.centerIn: parent
     width: Math.min(parent.width - 24, 1020)
     height: Math.min(parent.height - 24, 640)
@@ -182,7 +183,7 @@ Dialog {
                     anchors.bottom: parent.bottom
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottomMargin: 12
-                    text: "Simulated streets · Blue route · Red closure"
+                    text: "Blue route · Red closure"
                     color: "#AFC2D0"; font.pixelSize: 11
                 }
             }
@@ -233,10 +234,5 @@ Dialog {
             }
         }
 
-        Text {
-            Layout.fillWidth: true
-            text: "Fleet runs use sample trucks, pickups, and tickets for repeatable demos."
-            color: "#A4B7C8"; font.pixelSize: 11; wrapMode: Text.WordWrap
-        }
     }
 }

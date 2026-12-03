@@ -54,7 +54,7 @@ Item {
             GridLayout {
                 Layout.fillWidth: true; columns: 3; columnSpacing: 12
                 MetricCard { label: "ACTIVE REQUESTS"; amount: root.active.length.toString(); note: "Awaiting collection"; accent: "#FBBF24" }
-                MetricCard { label: "SCHEDULED"; amount: root.jobs.filter(function(x){return x.status === "Scheduled"}).length.toString(); note: "Simulated scheduling"; accent: "#60A5FA" }
+                MetricCard { label: "SCHEDULED"; amount: root.jobs.filter(function(x){return x.status === "Scheduled"}).length.toString(); note: "Assigned a date and time window"; accent: "#60A5FA" }
                 MetricCard { label: "COMPLETED"; amount: root.jobs.filter(function(x){return x.status === "Completed"}).length.toString(); note: "Containers emptied"; accent: "#34D399" }
             }
             Rectangle {
@@ -127,7 +127,7 @@ Item {
         contentItem: ColumnLayout {
             spacing: 12
             Text { text: "Request a Collection"; color: "#F8FAFC"; font.pixelSize: 20; font.bold: true }
-            Text { text: "Create a simulated pickup for a station container."; color: "#92A6BB"; font.pixelSize: 12 }
+            Text { text: "Create a pickup request for a station container."; color: "#92A6BB"; font.pixelSize: 12 }
             Text { text: "STATION"; color: "#A3B5C9"; font.pixelSize: 10; font.bold: true }
             DarkCombo {
                 id: requestStationCombo
@@ -164,7 +164,7 @@ Item {
     Dialog {
         id: confirmComplete
         property string jobId: ""
-        anchors.centerIn: parent; title: "Complete simulated pickup?"; modal: true
+        anchors.centerIn: parent; title: "Complete pickup?"; modal: true
         standardButtons: Dialog.Yes | Dialog.No
         onAccepted: backend.setCollectionStatus(jobId, "Completed")
         contentItem: Text { width: 350; text: "This records a completed collection and sets that container fill level to 0%."; color: "#E2EBF4"; wrapMode: Text.WordWrap }

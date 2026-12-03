@@ -25,13 +25,9 @@ Item {
                 Column {
                     spacing: 6
                     Text { text: "System Settings"; color: "#F8FAFC"; font.pixelSize: 24; font.bold: true }
-                    Text { text: "Configure the local demonstration and presentation data"; color: "#91A5BA"; font.pixelSize: 12 }
+                    Text { text: "Manage detection settings, scenarios, and local data"; color: "#91A5BA"; font.pixelSize: 12 }
                 }
                 Item { Layout.fillWidth: true }
-                Rectangle {
-                    width: 105; height: 33; radius: 17; color: "#173B30"
-                    Text { anchors.centerIn: parent; text: "● DEMO"; color: "#6EE7B7"; font.pixelSize: 10; font.bold: true }
-                }
             }
 
             Rectangle {
@@ -40,14 +36,14 @@ Item {
                 ColumnLayout {
                     anchors.fill: parent; anchors.margins: 24; spacing: 17
                     Text { text: "Detection Engine"; color: "#F8FAFC"; font.pixelSize: 19; font.bold: true }
-                    Text { text: "Filename-based simulated recognition · not computer vision"; color: "#91A5BA"; font.pixelSize: 12 }
+                    Text { text: "Classification uses filename keywords"; color: "#91A5BA"; font.pixelSize: 12 }
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: "#334155" }
                     RowLayout {
                         Layout.fillWidth: true
                         Column {
                             spacing: 5
                             Text { text: "Scan Animation Speed"; color: "#E4ECF4"; font.pixelSize: 14; font.bold: true }
-                            Text { text: "Controls how long the simulated scan takes"; color: "#91A3B7"; font.pixelSize: 11 }
+                            Text { text: "Controls how long a scan takes"; color: "#91A3B7"; font.pixelSize: 11 }
                         }
                         Item { Layout.fillWidth: true }
                         ComboBox {
@@ -110,7 +106,7 @@ Item {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: "Demonstrate a station network changing from normal operations to capacity problems, a critical outage, or service recovery."
+                        text: "Switch the network between normal operation, high demand, critical outages, and recovery."
                         color: "#97ADBF"; font.pixelSize: 12; wrapMode: Text.WordWrap
                     }
                     GridLayout {
@@ -122,7 +118,7 @@ Item {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: "Scenario presets replace simulated fill levels and availability; they may close pending jobs and tickets. Existing station locations and lifetime counts stay intact."
+                        text: "Scenario presets replace fill levels and availability; they may close pending jobs and tickets. Existing station locations and lifetime counts stay intact."
                         color: "#71869B"; font.pixelSize: 11; wrapMode: Text.WordWrap
                     }
                 }
@@ -141,9 +137,11 @@ Item {
                         ActionButton { Layout.fillWidth: true; implicitHeight: 40; text: "Station Recovery"; tone: "neutral"; onClicked: root.simulationRequested("recovery") }
                         ActionButton { Layout.fillWidth: true; implicitHeight: 40; text: "Preventive Pickup"; tone: "neutral"; onClicked: root.simulationRequested("preventive") }
                         ActionButton { Layout.fillWidth: true; implicitHeight: 40; text: "Pickup Route"; tone: "neutral"; onClicked: root.simulationRequested("route") }
+                        ActionButton { Layout.fillWidth: true; implicitHeight: 40; text: "Repeated Station Outage"; tone: "neutral"; onClicked: root.simulationRequested("repeatedOutage") }
+                        ActionButton { Layout.fillWidth: true; implicitHeight: 40; text: "Contaminated Bin"; tone: "neutral"; onClicked: root.simulationRequested("contaminatedBin") }
                     }
                     ActionButton {
-                        text: "Open Fleet Simulation"
+                        text: "Open Fleet Scenarios"
                         tone: "neutral"
                         onClicked: fleetDialog.open()
                     }
@@ -156,12 +154,12 @@ Item {
                 ColumnLayout {
                     anchors.fill: parent; anchors.margins: 24; spacing: 15
                     Text { text: "Presentation Data"; color: "#F8FAFC"; font.pixelSize: 19; font.bold: true }
-                    Text { text: "Reset your counts or restore the fictional demo network."; color: "#91A5BA"; font.pixelSize: 12 }
+                    Text { text: "Reset your counts or restore the starter network."; color: "#91A5BA"; font.pixelSize: 12 }
                     RowLayout {
                         Layout.fillWidth: true; spacing: 12
                         Button {
                             Layout.fillWidth: true; implicitHeight: 46
-                            text: "Restore Demo Network"
+                            text: "Restore Starter Network"
                             onClicked: demoDialog.open()
                             background: Rectangle { color: parent.hovered ? "#205D46" : "#174333"; radius: 9; border.color: "#10B981" }
                             contentItem: Text { text: parent.text; color: "#6EE7B7"; font.pixelSize: 13; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
@@ -184,7 +182,7 @@ Item {
                 ColumnLayout {
                     anchors.fill: parent; anchors.margins: 22; spacing: 10
                     Text { text: "About FutureRecycle"; color: "#F8FAFC"; font.pixelSize: 18; font.bold: true }
-                    Text { text: "FutureRecycle Control Center · University Demo v1.2"; color: "#C6D5E4"; font.pixelSize: 12 }
+                    Text { text: "FutureRecycle Control Center"; color: "#C6D5E4"; font.pixelSize: 12 }
                     Text { text: "No real AI model, live sensors or production services are connected."; color: "#91A5BA"; font.pixelSize: 12 }
                 }
             }
@@ -201,7 +199,7 @@ Item {
         onAccepted: backend.applyScenario(root.pendingScenario)
         contentItem: Text {
             width: 360
-            text: "This changes simulated station levels, status, and possibly existing open jobs/tickets. It does not affect real equipment. The change is saved to the local demo data file."
+            text: "This changes station fill levels and status and may update open pickups and tickets."
             color: "#E2EBF4"; wrapMode: Text.WordWrap
         }
         background: Rectangle { color: "#1A2B38"; radius: 14; border.color: "#42586B" }
@@ -224,12 +222,12 @@ Item {
         id: demoDialog
         anchors.centerIn: parent
         modal: true
-        title: "Restore the demo network?"
+        title: "Restore the starter network?"
         standardButtons: Dialog.Yes | Dialog.No
         onAccepted: backend.restoreDemo()
         contentItem: Text {
             width: 350
-            text: "Replaces the entire network, operations records and history with sample stations, collection jobs and tickets. Simulation settings stay unchanged."
+            text: "Replaces the entire network, operations records and history with sample stations, collection jobs and tickets. Detection settings are preserved."
             color: "#E2EBF4"; wrapMode: Text.WordWrap
         }
         background: Rectangle { color: "#1A2B38"; radius: 14; border.color: "#42586B" }
