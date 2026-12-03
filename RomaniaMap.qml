@@ -10,8 +10,36 @@ Item {
     property var stations: []
     property string selectedId: ""
     property bool placing: false
+    property var pickupRoute: []
+    property string focusedRouteCity: ""
     signal stationClicked(string stationId)
     signal coordinateChosen(real latitude, real longitude)
+
+    onPickupRouteChanged: focusPickupRoute()
+
+    function focusPickupRoute() {
+        if (pickupRoute.length === 0) {
+            focusedRouteCity = ""
+            return
+        }
+        if (!liveMap.mapReady || pickupRoute.length < 2)
+            return
+        var city = pickupRoute[0].location.split(",")[0].trim().toLowerCase()
+        if (city === focusedRouteCity)
+            return
+        focusedRouteCity = city
+        var latitudes = pickupRoute.map(function(stop) { return stop.latitude })
+        var longitudes = pickupRoute.map(function(stop) { return stop.longitude })
+        var north = Math.max.apply(null, latitudes)
+        var south = Math.min.apply(null, latitudes)
+        var east = Math.max.apply(null, longitudes)
+        var west = Math.min.apply(null, longitudes)
+        var latPadding = Math.max(0.004, (north - south) * 0.25)
+        var lonPadding = Math.max(0.006, (east - west) * 0.25)
+        liveMap.visibleRegion = QtPositioning.rectangle(
+                    QtPositioning.coordinate(north + latPadding, west - lonPadding),
+                    QtPositioning.coordinate(south - latPadding, east + lonPadding))
+    }
 
     function resetView() {
         liveMap.center = QtPositioning.coordinate(45.9432, 24.9668)
@@ -65,6 +93,7 @@ Item {
         minimumZoomLevel: 4.5
         maximumZoomLevel: 18
         plugin: osmPlugin
+        onMapReadyChanged: root.focusPickupRoute()
 
         // CustomMap is always the final entry when custom.host is configured.
         // Qt may populate map types asynchronously, so update on changes.
@@ -106,6 +135,15 @@ Item {
                 liveMap.alignCoordinateToPoint(startingCenter, pinch.centroid.position)
             }
             grabPermissions: PointerHandler.TakeOverForbidden
+        }
+
+        MapPolyline {
+            visible: root.pickupRoute.length >= 2
+            line.width: 4
+            line.color: "#60A5FA"
+            path: root.pickupRoute.map(function(station) {
+                return QtPositioning.coordinate(station.latitude, station.longitude)
+            })
         }
 
         MapItemView {

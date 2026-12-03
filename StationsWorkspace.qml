@@ -14,13 +14,17 @@ Item {
         tabIndex = 0
     }
     function openMap() { tabIndex = 1 }
+    function openPickupRoute() {
+        mapPage.showPickupRoute = true
+        openMap()
+    }
     function openForecasts() { tabIndex = 2 }
 
     ColumnLayout {
         anchors.fill: parent
         spacing: 12
         WorkspaceTabs {
-            tabs: ["Station List", "Romania Map", "Fill Forecasts"]
+            tabs: ["Station List", "Map", "Fill Forecasts"]
             currentIndex: root.tabIndex
             onSelected: function(index) { root.tabIndex = index }
         }
@@ -34,6 +38,7 @@ Item {
                 onMaintenanceRequested: function(id) { root.maintenanceRequested(id) }
             }
             MapPage {
+                id: mapPage
                 stateData: root.stateData
                 onStationRequested: function(id) { root.openStation(id) }
                 onCollectionRequested: function(id, material) { root.collectionRequested(id, material) }

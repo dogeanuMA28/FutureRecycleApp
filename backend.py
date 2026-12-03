@@ -22,7 +22,9 @@ MATERIALS = ("plastic", "paper", "metal")
 STATUSES = ("Online", "Offline", "Maintenance")
 COLLECTION_ACTIVE = ("Requested", "Scheduled")
 TICKET_ACTIVE = ("Open", "In Progress")
-VERSION = 5
+FULL_ALERT_LEVEL = 95
+VERSION = 7
+SUPPORTED_VERSIONS = (2, 3, 4, 5, 6, VERSION)
 
 
 def timestamp() -> str:
@@ -186,8 +188,8 @@ def _norm_list(raw, key, cap):
 
 
 def normalize_state(raw):
-    """Read v2–v5 state; keep older station records and operational history."""
-    if not isinstance(raw, dict) or raw.get("version") not in (2, 3, 4, VERSION):
+    """Read supported saves and keep older station records and operational history."""
+    if not isinstance(raw, dict) or raw.get("version") not in SUPPORTED_VERSIONS:
         return sample_state()
     stations = []
     seen = set()
@@ -261,7 +263,8 @@ def normalize_state(raw):
                             "completedAt": str(row.get("completedAt", ""))[:40],
                             "scheduledFor": str(row.get("scheduledFor", ""))[:10],
                             "scheduledSlot": str(row.get("scheduledSlot", ""))[:16],
-                            "demo": bool(row.get("demo", False))})
+                            "demo": bool(row.get("demo", False)),
+                            "resolveAt": safe_float(row.get("resolveAt"))})
     tickets = []
     for row in _norm_list(raw, "tickets", 400):
         if not isinstance(row, dict):
@@ -276,7 +279,8 @@ def normalize_state(raw):
                         "status": row["status"], "description": str(row.get("description", ""))[:600],
                         "createdAt": iso_or_now(row.get("createdAt")),
                         "updatedAt": iso_or_now(row.get("updatedAt")),
-                        "demo": bool(row.get("demo", False))})
+                        "demo": bool(row.get("demo", False)),
+                        "resolveAt": safe_float(row.get("resolveAt"))})
     activity = []
     for row in _norm_list(raw, "activity", 250):
         if isinstance(row, dict):
@@ -317,7 +321,7 @@ def load_demo_seed():
     seed = Path(__file__).resolve().parent / "data" / "demo_seed.json"
     try:
         raw = json.loads(seed.read_text(encoding="utf-8"))
-        if not isinstance(raw, dict) or raw.get("version") not in (2, 3, 4, VERSION):
+        if not isinstance(raw, dict) or raw.get("version") not in SUPPORTED_VERSIONS:
             raise ValueError("unsupported demo seed version")
         if not isinstance(raw.get("stations"), list) or not raw["stations"]:
             raise ValueError("demo seed contains no stations")
@@ -362,9 +366,8 @@ class Backend(QObject):
         self.data_dir = Path(base) if base else Path.home() / ".local/share/FutureRecycle"
         self.data_file = Path(data_file) if data_file else self.data_dir / "state.json"
         self.data_dir = self.data_file.parent
-        self._state = self._load()
-        # First launch: personal, independent copy of the GitHub demo snapshot.
-        if not self.data_file.exists():
+        self._state, save_needed = self._load()
+        if save_needed:
             self._save()
         print(f"FutureRecycle state file: {self.data_file}")
 
@@ -378,10 +381,31 @@ class Backend(QObject):
     def _load(self):
         if self.data_file.exists():
             try:
-                return normalize_state(json.loads(self.data_file.read_text(encoding="utf-8")))
+                raw = json.loads(self.data_file.read_text(encoding="utf-8"))
+                state = normalize_state(raw)
+                if isinstance(raw, dict) and raw.get("version") in SUPPORTED_VERSIONS[:-1]:
+                    self._add_new_demo_stations(state, raw["version"])
+                    return state, True
+                return state, False
             except (OSError, ValueError, TypeError) as exc:
                 print("Unable to load state:", exc)
-        return load_demo_seed()
+        return load_demo_seed(), not self.data_file.exists()
+
+    @staticmethod
+    def _add_new_demo_stations(state, previous_version):
+        stations = state["stations"]
+        existing_sites = {(s["name"], s["location"]) for s in stations}
+        # Allocate fresh IDs so legacy stations and historical references keep their IDs.
+        first_new_station = 9 if previous_version == 6 else 3
+        new_sites = load_demo_seed()["stations"][first_new_station:]
+        for station in new_sites:
+            if len(stations) >= 100:
+                break
+            if (station["name"], station["location"]) in existing_sites:
+                continue
+            station["id"] = f"FR-{state['nextStationNumber']:03d}"
+            state["nextStationNumber"] += 1
+            stations.append(station)
 
     def _save(self):
         tmp = None
@@ -438,7 +462,7 @@ class Backend(QObject):
                     out.append({"id": aid, "type": "fill", "stationId": s["id"],
                                 "stationName": s["name"], "title": f"{material.title()} bin at {fill}%",
                                 "detail": "Request collection to clear this container", "material": material,
-                                "severity": "High" if fill >= 95 else "Medium",
+                                "severity": "High" if fill >= FULL_ALERT_LEVEL else "Medium",
                                 "acknowledged": aid in acknowledged})
         for t in self._state["tickets"]:
             if t["status"] in TICKET_ACTIVE and t["priority"] == "High":
@@ -640,6 +664,9 @@ class Backend(QObject):
 
     @Slot(str, str, str, result=str)
     def requestCollection(self, sid, material, note):
+        return self.request_collection(sid, material, note)
+
+    def request_collection(self, sid, material, note, resolve_at=0):
         material = material.lower()
         s = self._station(sid)
         if not s or material not in MATERIALS:
@@ -658,7 +685,8 @@ class Backend(QObject):
         self._state["collections"].insert(0, {"id": job_id, "stationId": sid, "material": material,
                                                "note": note.strip()[:200], "status": "Requested",
                                                "createdAt": now, "updatedAt": now,
-                                               "completedAt": "", "scheduledFor": "", "scheduledSlot": "", "demo": False})
+                                               "completedAt": "", "scheduledFor": "", "scheduledSlot": "",
+                                               "demo": bool(resolve_at), "resolveAt": resolve_at})
         self._state["collections"] = self._state["collections"][:400]
         self._log("Collection", sid, "Collection requested", f"{material.title()} · {job_id}")
         self._commit(f"Collection {job_id} requested (simulation).")
@@ -713,6 +741,7 @@ class Backend(QObject):
             job["completedAt"] = timestamp()
         job["status"] = new_status
         job["updatedAt"] = timestamp()
+        job["resolveAt"] = 0
         self._log("Collection", job["stationId"], f"Collection {new_status.lower()}",
                   f"{job['material'].title()} · {job_id}")
         self._commit(f"{job_id} marked {new_status.lower()} (simulation).")
@@ -720,6 +749,52 @@ class Backend(QObject):
 
     @Slot(str, str, str, str, str, result=str)
     def createTicket(self, sid, title, category, priority, description):
+        return self._create_ticket(sid, title, category, priority, description)
+
+    def create_emergency_request(self, sid, resolve_at):
+        return self._create_ticket(sid, "Simulated emergency: sensor failure", "Sensor",
+                                   "High", "Automatic maintenance request for the demo.",
+                                   resolve_at)
+
+    def start_station_outage(self, sid, resolve_at):
+        station = self._station(sid)
+        if not station or station["status"] != "Online":
+            return ""
+        station["status"] = "Offline"
+        self._log("Station", sid, "Station offline", "Two consecutive heartbeats missed")
+        return self._create_ticket(sid, "Simulated station outage", "Connectivity", "High",
+                                   "Automatic reconnect after two missed heartbeats.", resolve_at)
+
+    def advance_simulated_fill(self, sid, material, expected_fill, new_fill):
+        station = self._station(sid)
+        if (not station or station["status"] != "Online"
+                or station["bins"][material] != expected_fill
+                or any(job["stationId"] == sid and job["material"] == material
+                       and job["status"] in COLLECTION_ACTIVE for job in self._state["collections"])):
+            return False
+        station["bins"][material] = new_fill
+        self._commit()
+        return True
+
+    def refill_simulated_bins(self, tick, reserved_bins):
+        """Advance one virtual day, spreading fractional rates across ticks."""
+        changed = False
+        for station in self._state["stations"]:
+            if station["status"] != "Online":
+                continue
+            for material, level in station["bins"].items():
+                if (station["id"], material) in reserved_bins:
+                    continue
+                rate_tenths = round(station["dailyRates"][material] * 10)
+                increase = (tick * rate_tenths // 10) - ((tick - 1) * rate_tenths // 10)
+                new_level = min(100, level + increase)
+                if new_level > level:
+                    station["bins"][material] = new_level
+                    changed = True
+        if changed:
+            self._commit()
+
+    def _create_ticket(self, sid, title, category, priority, description, resolve_at=0):
         if not self._station(sid) or not title.strip():
             self.notice.emit("Choose a station and enter a ticket title.")
             return ""
@@ -730,7 +805,8 @@ class Backend(QObject):
                   "title": title.strip()[:80], "category": category if category in ("Hardware", "Sensor", "Connectivity", "Other") else "Other",
                   "priority": priority if priority in ("Low", "Medium", "High") else "Medium",
                   "status": "Open", "description": description.strip()[:600],
-                  "createdAt": now, "updatedAt": now, "demo": False}
+                  "createdAt": now, "updatedAt": now, "demo": bool(resolve_at),
+                  "resolveAt": resolve_at}
         self._state["tickets"].insert(0, ticket)
         self._state["tickets"] = self._state["tickets"][:400]
         self._log("Maintenance", sid, "Service ticket created", f"{ticket_id} · {ticket['title']}")
@@ -745,8 +821,15 @@ class Backend(QObject):
         if not ticket or new_status not in transitions.get(ticket["status"], ()):
             self.notice.emit("Invalid ticket status transition.")
             return False
+        if new_status == "Resolved" and ticket.get("resolveAt") and ticket["category"] == "Connectivity":
+            station = self._station(ticket["stationId"])
+            if station and station["status"] == "Offline":
+                station["status"] = "Online"
+                self._log("Station", station["id"], "Station reconnected", ticket_id)
         ticket["status"] = new_status
         ticket["updatedAt"] = timestamp()
+        if new_status in ("Open", "Resolved"):
+            ticket["resolveAt"] = 0
         self._log("Maintenance", ticket["stationId"], f"Ticket {new_status.lower()}",
                   f"{ticket_id} · {ticket['title']}")
         self._commit(f"{ticket_id}: {new_status}.")
@@ -827,10 +910,12 @@ class Backend(QObject):
                 if job["status"] in COLLECTION_ACTIVE:
                     job["status"] = "Cancelled"
                     job["updatedAt"] = timestamp()
+                    job["resolveAt"] = 0
             for ticket in self._state["tickets"]:
                 if ticket["status"] in TICKET_ACTIVE:
                     ticket["status"] = "Resolved"
                     ticket["updatedAt"] = timestamp()
+                    ticket["resolveAt"] = 0
         if scenario == "Normal":
             fills = (24, 37, 16)
         elif scenario == "Busy":
@@ -849,17 +934,19 @@ class Backend(QObject):
                     job["scheduledSlot"] = job.get("scheduledSlot") or "Morning"
                     job["updatedAt"] = timestamp()
                     job["completedAt"] = timestamp()
+                    job["resolveAt"] = 0
                     self._log("Collection", job["stationId"], "Presentation pickup completed", job["id"])
             for ticket in self._state["tickets"]:
                 if ticket["status"] in TICKET_ACTIVE:
                     ticket["status"] = "Resolved"
                     ticket["updatedAt"] = timestamp()
+                    ticket["resolveAt"] = 0
                     self._log("Maintenance", ticket["stationId"], "Presentation ticket resolved", ticket["id"])
         for i, s in enumerate(stations):
             s["status"] = "Offline" if scenario == "Critical" and i == len(stations) - 1 else "Online"
             for j, material in enumerate(MATERIALS):
                 # Vary by station; keep critical alerts visible on multiple bins.
-                offset = (i * 7) if scenario in ("Normal", "Recovery") else (i * 2)
+                offset = ((i % 3) * 7) if scenario in ("Normal", "Recovery") else (i * 2)
                 s["bins"][material] = min(100, max(0, fills[j] + offset))
         # The completed collections in Recovery must actually empty their bins.
         for sid, material in completed_containers:

@@ -32,6 +32,22 @@ class SharedDemoSeedTests(unittest.TestCase):
             self.assertEqual(len(reloaded.state['stations']), expected_stations)
             self.assertEqual(json.loads(path.read_text(encoding='utf-8'))['version'], VERSION)
 
+    def test_upgrade_adds_stations_without_replacing_existing_ids(self):
+        with tempfile.TemporaryDirectory() as dirname:
+            path = Path(dirname) / 'state.json'
+            seed = load_demo_seed()
+            seed['version'] = 5
+            seed['stations'] = seed['stations'][:4]
+            seed['stations'][3]['name'] = 'Existing Site'
+            seed['nextStationNumber'] = 5
+            path.write_text(json.dumps(seed), encoding='utf-8')
+
+            upgraded = Backend(data_file=path)
+            self.assertEqual(upgraded.state['stations'][3]['name'], 'Existing Site')
+            self.assertEqual(upgraded.state['stations'][3]['id'], 'FR-004')
+            self.assertEqual(len(upgraded.state['stations']), len(load_demo_seed()['stations']) + 1)
+            self.assertEqual(Backend(data_file=path).state['stations'], upgraded.state['stations'])
+
 
 if __name__ == '__main__':
     unittest.main()

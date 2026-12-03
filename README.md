@@ -18,7 +18,7 @@ The application allows customers to monitor their recycling stations, manage col
 | **Overview Dashboard** | Monitor the entire recycling network, key statistics, and recent activity. |
 | **Smart Stations** | Add and manage multiple recycling stations, each with independent containers. |
 | **Station Health Score** | Evaluate station health on a 0–100 scale using status, container capacity, and maintenance issues. |
-| **Station Map** | View fictional recycling stations on a real map of Romania using OpenStreetMap. |
+| **Map** | View fictional recycling stations on a real map of Romania using OpenStreetMap. |
 | **Collection Management** | Request, schedule, cancel, and complete waste collection operations. |
 | **Pickup Calendar** | Plan collections using dates and time windows. |
 | **Alerts** | Identify full containers, offline stations, and critical maintenance problems. |
@@ -330,13 +330,70 @@ FutureRecycle includes several simulation presets under **Settings → Presentat
 
 These scenarios are designed for university presentations and demonstrations.
 
-Changing a scenario can modify saved simulation records.
+The dashboard also simulates a sensor emergency every 15 seconds while signed in
+and at least one station is online. It opens a high-priority maintenance request,
+shows it in Alerts, and resolves it automatically after 2–5 seconds. Resolved
+requests remain in Maintenance and Activity. If you sign out or close the app
+during an emergency, the dashboard resumes the pending request on the next sign-in.
+
+Under **Settings → Automated Scenarios**, launch any of the following:
+
+- **Overflow Pickup** accelerates a bin's configured fill rate to 95%. Watch the
+  warning in Alerts and the pickup in Collections. The request progresses through
+  Requested, Scheduled, and Completed, clearing the bin after about four seconds.
+- **Station Recovery** simulates two missed heartbeats for the selected online
+  station, or the first online station when the selected station is unavailable.
+  Watch Alerts for the outage and Maintenance for the ticket. Reconnect attempts
+  use exponential backoff, with a failed retry after one second and a successful
+  retry two seconds later.
+- **Preventive Pickup** divides remaining capacity to 95% by the configured
+  daily fill rate. It schedules the eligible bin with the shortest forecast
+  first. Find the scheduled job in Collections and the Pickup Calendar.
+- **Pickup Route** opens **Stations → Map**. With pending pickups at two or more
+  stations in the same city, it draws a city route starting at the lowest station ID, then
+  greedily takes the nearest unvisited station by Haversine distance. The line
+  connects station coordinates and represents approximate travel order.
+
+While signed in, a simulated pickup route starts every 30 seconds when a city
+has at least two online stations with bins available for a new request. Open
+**Stations → Map** to watch the map zoom in on that city's route. The first pickup
+completes after about 12 seconds, then the remaining stops complete in route
+order at two-second intervals. Completed requests appear in **Collections**.
+
+Online stations receive simulated material every eight seconds while signed in.
+Each tick advances bins by one virtual day at their configured material fill
+rates, up to 100%. Picked-up bins start filling again on subsequent ticks.
+Watch the percentages in **Stations → Station List** or **Stations → Map**.
+
+Changing a presentation preset can modify saved simulation records.
+
+## Fleet Simulation
+
+Open **Settings → Automated Scenarios → Open Fleet Simulation**. Choose a
+scenario, then use **Play**, **Next Step**, or **Restart**. The map uses a
+fictional city street graph. The fleet's pickups and maintenance ticket belong
+to the demo run and reset when you restart it.
+
+| Scenario | Implementation | What to check |
+| --- | --- | --- |
+| Truck Capacity | Capacity-constrained nearest neighbor picks the closest load that fits. When none fits, the truck takes a depot trip and unloads. | The truck reaches 90/100 kg, unloads to zero, then collects the remaining 60 kg. |
+| Road Closure | A* weights street edges by travel time, adds traffic delays, and excludes the closed edge. | The closed street is red. The blue route avoids it, Market's ETA goes from 6 to 10 minutes, and both pickups complete. |
+| Event-Day Demand | Each simulated hour updates bin fill. The event triples two local rates. A min-heap ranks the bins by forecast time to overflow. | Park and Market rise from 4%/h to 12%/h. Pickup order becomes Park, Market, then Library. |
+| Truck Breakdown | Dispatch filters available trucks by free capacity and chooses the lowest travel time to the breakdown. | FLEET-001 opens. The two unfinished pickups move to Truck B. Truck C is closer but has only 60 kg free for a 95 kg load. The completed Library pickup stays complete. |
+
+Run the fleet checks from the project directory with
+`python -m unittest discover -s tests -p test_fleet_simulation.py -v`.
 
 ---
 
 # Data Storage
 
 FutureRecycle automatically saves simulation data to a local JSON file. The adjacent `accounts.sqlite3` file stores local usernames and salted PBKDF2 password hashes.
+
+The starter dataset includes 15 fictional stations, with clusters in Bucharest,
+Cluj-Napoca, and Timișoara. Older saves receive the new stations on first launch
+with this version, with existing station IDs and operational history preserved.
+Any active intercity demo route from an older version is cancelled on sign-in.
 
 The application prints the exact storage location in the terminal when it starts.
 

@@ -5,6 +5,7 @@ import QtQuick.Layouts
 Item {
     id: root
     property var stateData: ({})
+    signal simulationRequested(string name)
     property string pendingScenario: "Normal"
     function chooseScenario(name) { pendingScenario = name; scenarioConfirm.open() }
     readonly property var settings: stateData.settings || ({scanDuration: 2000, confidenceThreshold: 95})
@@ -128,12 +129,34 @@ Item {
             }
 
             Rectangle {
+                Layout.fillWidth: true; Layout.preferredHeight: simulations.implicitHeight + 46
+                radius: 15; color: "#161F29"; border.color: "#293644"
+                ColumnLayout {
+                    id: simulations
+                    anchors.fill: parent; anchors.margins: 23; spacing: 13
+                    Text { text: "Automated Scenarios"; color: "#F8FAFC"; font.pixelSize: 19; font.bold: true }
+                    GridLayout {
+                        Layout.fillWidth: true; columns: 2; rowSpacing: 11; columnSpacing: 11
+                        ActionButton { Layout.fillWidth: true; implicitHeight: 40; text: "Overflow Pickup"; tone: "warning"; onClicked: root.simulationRequested("overflow") }
+                        ActionButton { Layout.fillWidth: true; implicitHeight: 40; text: "Station Recovery"; tone: "neutral"; onClicked: root.simulationRequested("recovery") }
+                        ActionButton { Layout.fillWidth: true; implicitHeight: 40; text: "Preventive Pickup"; tone: "neutral"; onClicked: root.simulationRequested("preventive") }
+                        ActionButton { Layout.fillWidth: true; implicitHeight: 40; text: "Pickup Route"; tone: "neutral"; onClicked: root.simulationRequested("route") }
+                    }
+                    ActionButton {
+                        text: "Open Fleet Simulation"
+                        tone: "neutral"
+                        onClicked: fleetDialog.open()
+                    }
+                }
+            }
+
+            Rectangle {
                 Layout.fillWidth: true; Layout.preferredHeight: 216
                 radius: 15; color: "#161F29"; border.color: "#293644"
                 ColumnLayout {
                     anchors.fill: parent; anchors.margins: 24; spacing: 15
                     Text { text: "Presentation Data"; color: "#F8FAFC"; font.pixelSize: 19; font.bold: true }
-                    Text { text: "Reset your counts or restore the three fictional sample stations."; color: "#91A5BA"; font.pixelSize: 12 }
+                    Text { text: "Reset your counts or restore the fictional demo network."; color: "#91A5BA"; font.pixelSize: 12 }
                     RowLayout {
                         Layout.fillWidth: true; spacing: 12
                         Button {
@@ -167,6 +190,8 @@ Item {
             }
         }
     }
+
+    FleetSimulationDialog { id: fleetDialog }
 
     Dialog {
         id: scenarioConfirm
@@ -204,7 +229,7 @@ Item {
         onAccepted: backend.restoreDemo()
         contentItem: Text {
             width: 350
-            text: "Replaces the entire network, operations records and history with three sample stations, collection jobs and tickets. Simulation settings stay unchanged."
+            text: "Replaces the entire network, operations records and history with sample stations, collection jobs and tickets. Simulation settings stay unchanged."
             color: "#E2EBF4"; wrapMode: Text.WordWrap
         }
         background: Rectangle { color: "#1A2B38"; radius: 14; border.color: "#42586B" }

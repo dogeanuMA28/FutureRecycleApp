@@ -189,7 +189,25 @@ ApplicationWindow {
                 MaintenancePage { id: maintenancePage; stateData: appWindow.stateData }
                 InsightsWorkspace { id: insightsWorkspace; stateData: appWindow.stateData }
                 ScannerPage { stateData: appWindow.stateData }
-                SettingsPage { stateData: appWindow.stateData }
+                SettingsPage {
+                    stateData: appWindow.stateData
+                    onSimulationRequested: function(name) {
+                        if (name === "overflow") {
+                            simulator.runOverflowPickup()
+                            appWindow.pageIndex = 3
+                        } else if (name === "recovery") {
+                            simulator.runStationRecovery()
+                            appWindow.pageIndex = 3
+                        } else if (name === "preventive") {
+                            simulator.runPreventivePickup()
+                            collectionsWorkspace.showRequests()
+                            appWindow.pageIndex = 2
+                        } else if (name === "route") {
+                            stationsWorkspace.openPickupRoute()
+                            appWindow.pageIndex = 1
+                        }
+                    }
+                }
             }
         }
     }

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from backend import Backend, normalize_state, VERSION
+from backend import Backend, load_demo_seed, normalize_state, VERSION
 
 
 class FutureRecycleBackendTests(unittest.TestCase):
@@ -19,7 +19,7 @@ class FutureRecycleBackendTests(unittest.TestCase):
 
     def test_station_management_and_scan(self):
         sid = self.app.addStation("Harbor Square", "South District")
-        self.assertEqual(sid, "FR-004")
+        self.assertEqual(sid, f"FR-{load_demo_seed()['nextStationNumber']:03d}")
         result = self.app.scanFileAtStation("file:///tmp/plastic_bottle.jpg", sid)
         self.assertEqual(result["status"], "Sorted")
         station = self.app._station(sid)
@@ -62,7 +62,7 @@ class FutureRecycleBackendTests(unittest.TestCase):
         self.assertTrue(self.app.exportReport(str(output), "all", "30d"))
         with output.open(encoding="utf-8-sig", newline="") as fh:
             report = list(csv.DictReader(fh))
-        self.assertEqual(len(report), 3)
+        self.assertEqual(len(report), len(load_demo_seed()["stations"]))
         self.assertEqual(len(report[0]), 15)
         restored = Backend(data_file=self.path)
         self.assertEqual(restored._station("FR-003")["bins"]["plastic"], 0)
@@ -154,7 +154,7 @@ class FutureRecycleBackendTests(unittest.TestCase):
         self.assertEqual(self.app.state["tickets"], [])
         self.assertEqual(self.app.state["collections"], [])
         self.app.restoreDemo()
-        self.assertEqual(len(self.app.state["stations"]), 3)
+        self.assertEqual(len(self.app.state["stations"]), len(load_demo_seed()["stations"]))
         self.assertGreater(len(self.app.state["tickets"]), 0)
         self.assertGreater(len(self.app.state["collections"]), 0)
 
@@ -174,7 +174,7 @@ class RomaniaMapTests(unittest.TestCase):
 
     def test_seeded_coordinates_are_in_romania(self):
         coords = [(s['latitude'], s['longitude']) for s in self.app.state['stations']]
-        self.assertEqual(len(set(coords)), 3)
+        self.assertEqual(len(set(coords)), len(coords))
         for lat, lon in coords:
             self.assertTrue(43.4 <= lat <= 48.5)
             self.assertTrue(20.0 <= lon <= 30.2)

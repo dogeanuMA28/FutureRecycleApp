@@ -15,6 +15,10 @@ Item {
         return null
     }
     property bool placementMode: false
+    property bool showPickupRoute: false
+    readonly property bool periodicRouteActive: simulator.periodicRouteActive
+    readonly property bool routeVisible: showPickupRoute || periodicRouteActive
+    readonly property var pickupRoute: routeVisible ? simulator.pickupRoute : []
     signal stationRequested(string stationId)
     signal collectionRequested(string stationId, string material)
 
@@ -42,6 +46,12 @@ Item {
             }
             Item { Layout.fillWidth: true }
             ActionButton {
+                visible: !root.periodicRouteActive
+                text: root.showPickupRoute ? "Hide Pickup Route" : "Show Pickup Route"
+                tone: "neutral"
+                onClicked: root.showPickupRoute = !root.showPickupRoute
+            }
+            ActionButton {
                 text: "Show Romania"; tone: "neutral"
                 enabled: mapLoader.status === Loader.Ready
                 onClicked: mapLoader.item.resetView()
@@ -49,7 +59,24 @@ Item {
             Rectangle {
                 width: 119; height: 31; radius: 15
                 color: "#173B30"
-                Text { anchors.centerIn: parent; text: "● ROMANIA MAP"; color: "#34D399"; font.pixelSize: 10; font.bold: true }
+                Text { anchors.centerIn: parent; text: "● MAP"; color: "#34D399"; font.pixelSize: 10; font.bold: true }
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            visible: root.routeVisible
+            wrapMode: Text.WordWrap
+            color: "#93C5FD"
+            text: {
+                var stops = root.pickupRoute.map(function(station) {
+                    return station.id + " " + station.name
+                }).join(" → ")
+                if (root.periodicRouteActive)
+                    return "Simulated pickups remaining · " + stops
+                return root.pickupRoute.length < 2
+                       ? "Pickup route needs pending collections at two or more stations in the same city."
+                       : "Suggested pickup order · " + stops
             }
         }
 
@@ -77,6 +104,7 @@ Item {
                         item.stations = Qt.binding(function() { return root.stations })
                         item.selectedId = Qt.binding(function() { return root.selectedId })
                         item.placing = Qt.binding(function() { return root.placementMode })
+                        item.pickupRoute = Qt.binding(function() { return root.pickupRoute })
                         item.stationClicked.connect(function(id) { backend.selectStation(id) })
                         item.coordinateChosen.connect(function(lat, lon) {
                             if (backend.setStationCoordinates(root.selectedId, lat, lon))

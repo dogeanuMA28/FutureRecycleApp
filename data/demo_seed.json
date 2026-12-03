@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 7,
   "stations": [
     {
       "id": "FR-001",
@@ -75,10 +75,310 @@
         "paper": 3.2,
         "metal": 2.0
       }
+    },
+    {
+      "id": "FR-004",
+      "name": "Riverside Hub",
+      "location": "Iași, Romania",
+      "status": "Online",
+      "bins": {
+        "plastic": 44,
+        "paper": 37,
+        "metal": 21
+      },
+      "counts": {
+        "plastic": 318,
+        "paper": 245,
+        "metal": 126
+      },
+      "mapX": 0.745,
+      "mapY": 0.263,
+      "latitude": 47.1585,
+      "longitude": 27.6014,
+      "dailyRates": {
+        "plastic": 5.0,
+        "paper": 3.5,
+        "metal": 2.5
+      }
+    },
+    {
+      "id": "FR-005",
+      "name": "Mountain View",
+      "location": "Brașov, Romania",
+      "status": "Online",
+      "bins": {
+        "plastic": 62,
+        "paper": 47,
+        "metal": 32
+      },
+      "counts": {
+        "plastic": 412,
+        "paper": 307,
+        "metal": 184
+      },
+      "mapX": 0.549,
+      "mapY": 0.557,
+      "latitude": 45.658,
+      "longitude": 25.6012,
+      "dailyRates": {
+        "plastic": 5.0,
+        "paper": 3.5,
+        "metal": 2.5
+      }
+    },
+    {
+      "id": "FR-006",
+      "name": "Harbor Square",
+      "location": "Constanța, Romania",
+      "status": "Online",
+      "bins": {
+        "plastic": 52,
+        "paper": 29,
+        "metal": 44
+      },
+      "counts": {
+        "plastic": 311,
+        "paper": 198,
+        "metal": 256
+      },
+      "mapX": 0.847,
+      "mapY": 0.851,
+      "latitude": 44.1598,
+      "longitude": 28.6348,
+      "dailyRates": {
+        "plastic": 5.0,
+        "paper": 3.5,
+        "metal": 2.5
+      }
+    },
+    {
+      "id": "FR-007",
+      "name": "Old Town",
+      "location": "Sibiu, Romania",
+      "status": "Online",
+      "bins": {
+        "plastic": 39,
+        "paper": 55,
+        "metal": 15
+      },
+      "counts": {
+        "plastic": 287,
+        "paper": 395,
+        "metal": 97
+      },
+      "mapX": 0.404,
+      "mapY": 0.53,
+      "latitude": 45.7983,
+      "longitude": 24.1256,
+      "dailyRates": {
+        "plastic": 5.0,
+        "paper": 3.5,
+        "metal": 2.5
+      }
+    },
+    {
+      "id": "FR-008",
+      "name": "West Market",
+      "location": "Oradea, Romania",
+      "status": "Online",
+      "bins": {
+        "plastic": 73,
+        "paper": 51,
+        "metal": 27
+      },
+      "counts": {
+        "plastic": 505,
+        "paper": 356,
+        "metal": 162
+      },
+      "mapX": 0.188,
+      "mapY": 0.285,
+      "latitude": 47.0465,
+      "longitude": 21.9189,
+      "dailyRates": {
+        "plastic": 5.0,
+        "paper": 3.5,
+        "metal": 2.5
+      }
+    },
+    {
+      "id": "FR-009",
+      "name": "South Gate",
+      "location": "Craiova, Romania",
+      "status": "Online",
+      "bins": {
+        "plastic": 48,
+        "paper": 35,
+        "metal": 30
+      },
+      "counts": {
+        "plastic": 349,
+        "paper": 265,
+        "metal": 172
+      },
+      "mapX": 0.372,
+      "mapY": 0.818,
+      "latitude": 44.3302,
+      "longitude": 23.7949,
+      "dailyRates": {
+        "plastic": 5.0,
+        "paper": 3.5,
+        "metal": 2.5
+      }
+    },
+    {
+      "id": "FR-010",
+      "name": "Tineretului Hub",
+      "location": "Bucharest, Romania",
+      "status": "Online",
+      "bins": {
+        "plastic": 57,
+        "paper": 38,
+        "metal": 20
+      },
+      "counts": {
+        "plastic": 250,
+        "paper": 190,
+        "metal": 120
+      },
+      "mapX": 0.599,
+      "mapY": 0.803,
+      "latitude": 44.4041,
+      "longitude": 26.105,
+      "dailyRates": {
+        "plastic": 5.0,
+        "paper": 3.5,
+        "metal": 2.5
+      }
+    },
+    {
+      "id": "FR-011",
+      "name": "Obor Market",
+      "location": "Bucharest, Romania",
+      "status": "Online",
+      "bins": {
+        "plastic": 61,
+        "paper": 41,
+        "metal": 20
+      },
+      "counts": {
+        "plastic": 275,
+        "paper": 209,
+        "metal": 132
+      },
+      "mapX": 0.601,
+      "mapY": 0.794,
+      "latitude": 44.4522,
+      "longitude": 26.1275,
+      "dailyRates": {
+        "plastic": 5.0,
+        "paper": 3.5,
+        "metal": 2.5
+      }
+    },
+    {
+      "id": "FR-012",
+      "name": "Gheorgheni Hub",
+      "location": "Cluj-Napoca, Romania",
+      "status": "Online",
+      "bins": {
+        "plastic": 41,
+        "paper": 26,
+        "metal": 20
+      },
+      "counts": {
+        "plastic": 300,
+        "paper": 228,
+        "metal": 144
+      },
+      "mapX": 0.356,
+      "mapY": 0.339,
+      "latitude": 46.7701,
+      "longitude": 23.6318,
+      "dailyRates": {
+        "plastic": 5.0,
+        "paper": 3.5,
+        "metal": 2.5
+      }
+    },
+    {
+      "id": "FR-013",
+      "name": "Grigorescu Hub",
+      "location": "Cluj-Napoca, Romania",
+      "status": "Online",
+      "bins": {
+        "plastic": 45,
+        "paper": 29,
+        "metal": 20
+      },
+      "counts": {
+        "plastic": 325,
+        "paper": 247,
+        "metal": 156
+      },
+      "mapX": 0.349,
+      "mapY": 0.339,
+      "latitude": 46.7721,
+      "longitude": 23.5574,
+      "dailyRates": {
+        "plastic": 5.0,
+        "paper": 3.5,
+        "metal": 2.5
+      }
+    },
+    {
+      "id": "FR-014",
+      "name": "Iosefin Hub",
+      "location": "Timișoara, Romania",
+      "status": "Online",
+      "bins": {
+        "plastic": 49,
+        "paper": 32,
+        "metal": 20
+      },
+      "counts": {
+        "plastic": 350,
+        "paper": 266,
+        "metal": 168
+      },
+      "mapX": 0.118,
+      "mapY": 0.54,
+      "latitude": 45.7441,
+      "longitude": 21.2051,
+      "dailyRates": {
+        "plastic": 5.0,
+        "paper": 3.5,
+        "metal": 2.5
+      }
+    },
+    {
+      "id": "FR-015",
+      "name": "Fabric Hub",
+      "location": "Timișoara, Romania",
+      "status": "Online",
+      "bins": {
+        "plastic": 53,
+        "paper": 35,
+        "metal": 20
+      },
+      "counts": {
+        "plastic": 375,
+        "paper": 285,
+        "metal": 180
+      },
+      "mapX": 0.123,
+      "mapY": 0.538,
+      "latitude": 45.7553,
+      "longitude": 21.2516,
+      "dailyRates": {
+        "plastic": 5.0,
+        "paper": 3.5,
+        "metal": 2.5
+      }
     }
   ],
   "selectedStationId": "FR-001",
-  "nextStationNumber": 4,
+  "nextStationNumber": 16,
   "history": [
     {
       "stationId": "FR-001",

@@ -8,6 +8,8 @@ from PySide6.QtQml import QQmlApplicationEngine
 
 from auth import Session
 from backend import Backend
+from emergency_simulator import EmergencySimulator
+from fleet_simulation import FleetSimulation
 
 
 QML_DIR = Path(__file__).resolve().parent
@@ -39,6 +41,8 @@ def main():
             dashboard_engine = QQmlApplicationEngine(app)
             backend = Backend(parent=dashboard_engine, data_file=data_dir / "state.json")
             dashboard_engine.rootContext().setContextProperty("backend", backend)
+            dashboard_engine.rootContext().setContextProperty("simulator", EmergencySimulator(backend))
+            dashboard_engine.rootContext().setContextProperty("fleetSimulation", FleetSimulation(dashboard_engine))
             dashboard_engine.rootContext().setContextProperty("session", session)
             try:
                 load_window(dashboard_engine, "main.qml")
